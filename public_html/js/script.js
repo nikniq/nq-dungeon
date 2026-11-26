@@ -244,6 +244,21 @@ function unlock(id) {
   track('unlock_achievement', { achievement_id: id });
   floatText(player.x, player.y - 1, '★', '#ffd86b');
   sfx.play('quest');
+  chronicle(ACHIEVEMENTS[id].label + '.');
+}
+// ---------- the chronicle ----------
+// The hero's own history, newest last: big moments stamped with level, place and date,
+// read back in the journal's Chronicle tab. Kept across deaths (it is meta), capped at 80.
+const CHRONICLE_MAX = 80;
+function chronicle(text) {
+  if (!player || !player.meta || !text) return;
+  const list = player.meta.chronicle || (player.meta.chronicle = []);
+  const t = String(text).slice(0, 200);
+  if (list.length && list[list.length - 1].t === t) return;
+  let at = 'the wilds';
+  try { at = String(mpWhere() || 'the wilds'); } catch (e) { /* before the world is built */ }
+  list.push({ lv: player.level || 1, at: at.slice(0, 60), t, ts: Date.now() });
+  if (list.length > CHRONICLE_MAX) list.splice(0, list.length - CHRONICLE_MAX);
 }
 
 // One-time tips for new players, remembered per browser.
@@ -414,7 +429,7 @@ async function saveProgress(event, keepalive = false) {
         meta: { visited: player.meta.visited.slice(-80), second_wind: !!player.meta.second_wind, pets: petsState(),
           story: story(), places: player.meta.places.slice(-400), looted: player.meta.looted.slice(-400), found: player.meta.found,
           bestiary: player.meta.bestiary || {}, blessing: player.meta.blessing && player.meta.blessing.turns > 0 ? player.meta.blessing : null, realm: realmState(), encounters: player.meta.encounters || 0,
-          room: !!player.meta.room, story6: player.meta.story6 || null, nemesis: player.meta.nemesis || null, game: player.meta.game || 0, fairs: player.meta.fairs || 0, watches: player.meta.watches || 0, stash: stash(), deepest: player.meta.deepest || 0, rq: player.meta.rq || {}, horse: !!player.meta.horse, ship: player.meta.ship || null, charts: player.meta.charts || [], treasures: player.meta.treasures || 0, secrets: player.meta.secrets || [], story2: player.meta.story2 || null, story3: player.meta.story3 || null, story4: player.meta.story4 || null, story5: player.meta.story5 || null, delve: player.meta.delve || null, arena: player.meta.arena || 0, rod: !!player.meta.rod, forged: !!player.meta.forged, trials: player.meta.trials || 0, skills: player.meta.skills || {}, terra: terraList().slice(0, TERRA_MAX), wood: terraStock('wood'), stone: terraStock('stone'), war: war(), act2: act2(), lairs: lairState(), rescued: player.meta.rescued || 0 },
+          room: !!player.meta.room, story6: player.meta.story6 || null, nemesis: player.meta.nemesis || null, bounties: player.meta.bounties || [], chronicle: (player.meta.chronicle || []).slice(-CHRONICLE_MAX), game: player.meta.game || 0, fairs: player.meta.fairs || 0, watches: player.meta.watches || 0, stash: stash(), deepest: player.meta.deepest || 0, rq: player.meta.rq || {}, horse: !!player.meta.horse, ship: player.meta.ship || null, charts: player.meta.charts || [], treasures: player.meta.treasures || 0, secrets: player.meta.secrets || [], story2: player.meta.story2 || null, story3: player.meta.story3 || null, story4: player.meta.story4 || null, story5: player.meta.story5 || null, delve: player.meta.delve || null, arena: player.meta.arena || 0, rod: !!player.meta.rod, forged: !!player.meta.forged, trials: player.meta.trials || 0, skills: player.meta.skills || {}, terra: terraList().slice(0, TERRA_MAX), wood: terraStock('wood'), stone: terraStock('stone'), war: war(), act2: act2(), lairs: lairState(), rescued: player.meta.rescued || 0 },
         relic: player.relic || null,
         weapon_plus: player.weaponPlus || 0, armor_plus: player.armorPlus || 0 }),
     });
@@ -1019,7 +1034,7 @@ function bountyTalk(n) {
   const here = townContaining(player.wx ?? player.x, player.wy ?? player.y) || nearestTownTo(player.wx ?? player.x, player.wy ?? player.y);
   if (!here) return false;
   const b = bountyFor(here), id = 'bounty:' + here.key, dir = compassWord(b.x - here.cx, b.y - here.cy).toLowerCase();
-  if (questDoneIds().has(id)) return false;
+  if (questDoneIds().has(id) || (player.meta.bounties || []).includes(here.key)) return false;   // each town's beast is hunted once, for good
   const active = (player.quests || []).find((q) => q.id === id && !q.done);
   if (active) { log(`${n.type.name}: "${b.name} is still out there, ${dir} of town. Bring us its head and the purse is yours."`); return true; }
   if (questsActive().length >= QUEST_MAX) return false;
@@ -1319,7 +1334,7 @@ function questProgress(kind, target, amount = 1) {
 let questsOpen = false;
 let lastRealm = null, lastTownKey = null;
 let journalOpen = false, journalTab = 0;
-const JOURNAL_TABS = ['Story', 'Places', 'Towns', 'Treasures', 'Bestiary', 'World', 'Guide'];
+const JOURNAL_TABS = ['Story', 'Places', 'Towns', 'Treasures', 'Bestiary', 'World', 'Guide', 'Chronicle'];
 // Mastery: every fifty of a kind slain is a point of damage against that kind, to three.
 const mastery = (name) => Math.min(3, Math.floor(((player && player.meta && player.meta.bestiary || {})[name] || 0) / 50));
 const MONSTER_LORE = {
@@ -1357,7 +1372,7 @@ function journalKey(e) {
   if (['j', 'J', 'Escape'].includes(e.key)) journalOpen = false;
   else if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') journalTab = (journalTab + 1) % JOURNAL_TABS.length;
   else if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') journalTab = (journalTab + JOURNAL_TABS.length - 1) % JOURNAL_TABS.length;
-  else if (['1', '2', '3', '4', '5', '6', '7'].includes(e.key)) journalTab = Number(e.key) - 1;
+  else if (['1', '2', '3', '4', '5', '6', '7', '8'].includes(e.key)) journalTab = Number(e.key) - 1;
   e.preventDefault(); draw();
 }
 function journalTabRects() { const w = Math.min(122, (canvas.width - 48) / JOURNAL_TABS.length - 6); return JOURNAL_TABS.map((t, i) => ({ x: 24 + i * (w + 6), y: 52, w, h: 30 })); }
@@ -1376,7 +1391,7 @@ function drawJournal(g) {
   g.fillStyle = 'rgba(6,12,20,0.94)'; g.fillRect(0, 0, canvas.width, canvas.height);
   g.textBaseline = 'top'; g.textAlign = 'left';
   g.fillStyle = '#ffd86b'; g.font = 'bold 20px sans-serif'; g.fillText('Journal', 24, 16);
-  g.fillStyle = '#a8c0d8'; g.font = '12px sans-serif'; g.fillText('J or Esc closes · ← → or 1-7 change page', 120, 22);
+  g.fillStyle = '#a8c0d8'; g.font = '12px sans-serif'; g.fillText('J or Esc closes · ← → or 1-8 change page', 120, 22);
   journalTabRects().forEach((r, i) => {
     g.fillStyle = i === journalTab ? '#0b3142' : 'rgba(11,49,66,0.4)'; g.beginPath(); g.roundRect(r.x, r.y, r.w, r.h, 6); g.fill();
     g.fillStyle = i === journalTab ? '#ffd86b' : '#cfe9ff'; g.font = `bold ${r.w < 90 ? 11 : 13}px sans-serif`; g.fillText(r.w < 90 ? JOURNAL_TABS[i] : `${i + 1} ${JOURNAL_TABS[i]}`, r.x + (r.w < 90 ? 6 : 12), r.y + 8);
@@ -1468,6 +1483,16 @@ function drawJournal(g) {
       const it = ITEMS.relics[id], got = player.meta.found.includes(id);
       g.fillStyle = got ? '#ffd86b' : '#4b5563'; g.font = 'bold 14px sans-serif'; g.fillText(`${got ? '◆' : '◇'} ${got ? it.name : '???'}${player.relic === id ? '  (worn)' : ''}`, X, y);
       g.fillStyle = got ? '#cfe9ff' : '#6b7280'; g.font = '12px sans-serif'; y = wrapText(g, got ? it.desc : `Said to be found in ${it.found}.`, X + 22, y + 18, W - 22, 16) + 8;
+      if (y > canvas.height - 30) break;
+    }
+  } else if (journalTab === 7) {
+    const list = (player.meta.chronicle || []).slice().reverse();
+    g.fillStyle = '#e6eef8'; g.font = 'bold 16px sans-serif'; g.fillText('Your Chronicle', X, y); y += 22;
+    g.fillStyle = '#a8c0d8'; g.font = '12px sans-serif'; y = wrapText(g, list.length ? 'Your story so far, newest first.' : 'Nothing written yet. Earn an achievement, settle a grudge or claim a bounty, and the chronicler will take note.', X, y, W, 16) + 10;
+    for (const e of list) {
+      const when = e.ts ? new Date(e.ts).toLocaleDateString(undefined, { day: 'numeric', month: 'short' }) : '';
+      g.fillStyle = '#7bdfff'; g.font = 'bold 11px sans-serif'; g.fillText(`Lv ${e.lv} · ${e.at}${when ? ' · ' + when : ''}`, X, y);
+      g.fillStyle = '#e6eef8'; g.font = '13px sans-serif'; y = wrapText(g, e.t, X + 12, y + 16, W - 12, 16) + 8;
       if (y > canvas.height - 30) break;
     }
   } else if (journalTab === 6) {
@@ -8751,6 +8776,7 @@ function gainXp(n) {
   while (player.xp >= xpToNext(player.level)) {
     player.xp -= xpToNext(player.level);
     player.level++;
+    if (player.level % 5 === 0) chronicle(`Reached level ${player.level}.`);
     player.maxHp += 4; player.atk += 1; player.hp = player.maxHp; mapCache.ox = null; restoreMana();
     { const A = abilityList().find((a, k) => k > 0 && a.level === player.level); if (A) { log(`New ability: ${A.name} (key ${abilityList().indexOf(A) + 1}): ${A.blurb}.`, 'good'); toast = { text: `New ability: ${A.name}. Press ${abilityList().indexOf(A) + 1}.`, until: performance.now() + 5000 }; } }
     log(`Level up! You are now level ${player.level}. HP and attack increased${settings.autoSkills ? '' : ', and a skill point to spend (K)'}.`, 'good'); skillNudge();
@@ -8898,9 +8924,11 @@ function killMonster(m) {
     if ((m.xpMult || 1) <= 0.5 && !m.boss) tip('outgrown', scene === 'dungeon' ? 'You have outgrown this floor: its monsters are worth half their XP or less to you now. The stairs down lead to foes worth fighting; the compass points at them.' : 'You have outgrown these parts: the monsters here are worth half their XP or less to you now. Wilder country, further from Hearth, pays in full.');
     questProgress('slay', m.type.name, 1);
     if (m.heart !== undefined) heartBroken(m);
-    if (m.nemesis) nemesisSlain(m);
+    if (m.nemesis) { chronicle(`Settled the grudge with ${m.name}.`); nemesisSlain(m); }
     if (m.bounty) {
       questProgress('bounty', m.bounty, 1);
+      if (!(player.meta.bounties || []).includes(m.bounty)) player.meta.bounties = [...(player.meta.bounties || []), m.bounty].slice(-2000);
+      chronicle(`Hunted down ${m.name}, the beast on the bounty board.`);
       log(`${m.name} is dead. The watch will want to hear about it.`, 'good');
       if ((player.quests || []).filter((q) => q.kind === 'bounty' && q.done).length >= 3) unlock('hunter');
     }
@@ -10899,6 +10927,8 @@ function die() {
     const hurt = lastHurt && turn - lastHurt.at <= 1 ? lastHurt : null; lastHurt = null;   // only a blow from this turn or the last is the one that did it
     const cause = hurt ? `Killed by ${hurt.by} ${where}` : `You fell ${where}`;
     const tipText = DEATH_TIPS[hurt ? hurt.kind : 'any'] || DEATH_TIPS.any, grudge = nemesisClaims(hurt, lost);
+    chronicle(`${hurt ? `Fell to ${hurt.by}` : 'Fell'}, and woke at the inn in ${t.name}${lost ? `, ${lost} gold poorer` : ''}.`);
+    if (grudge) chronicle(grudge);
     endGame('You fell', `${cause}, after ${turn} turns.\n${grudge ? grudge + '\n' : ''}You wake at the inn in ${t.name}. Kept: level ${player.level}, your gear, your pets and your place in the story. Lost: ${lost} gold${spent ? `, ${spent} healing potion${spent === 1 ? '' : 's'}` : ''}${errands ? `, and the ${errands === 1 ? 'errand' : `${errands} errands`} you had taken on` : ''}.\n${tipText}`); }
   player.wx = t.spawn.x; player.wy = t.spawn.y;
   sfx.play('die');
@@ -12410,7 +12440,9 @@ function startRun(saved) {
         secrets: Array.isArray(saved.meta?.secrets) ? saved.meta.secrets.filter((k) => /^-?\d+,-?\d+$/.test(k)).slice(0, 20) : [],
         charts: Array.isArray(saved.meta?.charts) ? saved.meta.charts.filter((k) => /^-?\d+,-?\d+$/.test(k)).slice(0, 3) : [], treasures: Number(saved.meta?.treasures) || 0,
         ship: saved.meta?.ship && Number.isInteger(saved.meta.ship.x) && Number.isInteger(saved.meta.ship.y) ? { x: saved.meta.ship.x, y: saved.meta.ship.y } : null,
-        rescued: Number(saved.meta?.rescued) || 0, game: Number(saved.meta?.game) || 0, fairs: Number(saved.meta?.fairs) || 0, watches: Number(saved.meta?.watches) || 0,
+        rescued: Number(saved.meta?.rescued) || 0, bounties: Array.isArray(saved.meta?.bounties) ? saved.meta.bounties.filter((k) => typeof k === 'string' && /^-?\d+,-?\d+$/.test(k)).slice(-2000) : [],
+      chronicle: Array.isArray(saved.meta?.chronicle) ? saved.meta.chronicle.filter((e) => e && typeof e.t === 'string').slice(-CHRONICLE_MAX).map((e) => ({ lv: Math.max(1, Number(e.lv) | 0), at: String(e.at || '').slice(0, 60), t: e.t.slice(0, 200), ts: Number(e.ts) || 0 })) : [],
+      game: Number(saved.meta?.game) || 0, fairs: Number(saved.meta?.fairs) || 0, watches: Number(saved.meta?.watches) || 0,
         story6: saved.meta?.story6 && Number.isInteger(saved.meta.story6.s) ? { s: Math.max(0, Math.min(2, saved.meta.story6.s)), slain: Array.isArray(saved.meta.story6.slain) ? saved.meta.story6.slain.filter((k) => Number.isInteger(k) && k >= 0 && k <= 3).slice(0, 4) : [] } : null,
         nemesis: saved.meta?.nemesis ? { slain: Number(saved.meta.nemesis.slain) || 0, foe: saved.meta.nemesis.foe && MONSTER_TYPES.some((t) => t.name === saved.meta.nemesis.foe.kind) && typeof saved.meta.nemesis.foe.name === 'string' ? { kind: saved.meta.nemesis.foe.kind, name: saved.meta.nemesis.foe.name.slice(0, 24), gold: Math.max(0, Number(saved.meta.nemesis.foe.gold) || 0), wins: Math.max(1, Number(saved.meta.nemesis.foe.wins) || 1), lvl: Number(saved.meta.nemesis.foe.lvl) || 1 } : null } : null,
         lairs: saved.meta?.lairs && Array.isArray(saved.meta.lairs.known) ? { known: saved.meta.lairs.known.filter((id) => LAIRS[id]), slain: (saved.meta.lairs.slain || []).filter((id) => LAIRS[id]) } : null,

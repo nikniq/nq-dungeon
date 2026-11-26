@@ -103,6 +103,16 @@ class CharacterController extends Controller
             'meta.game' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'meta.fairs' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'meta.watches' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            // towns whose bounty beast is dead: never posted again
+            'meta.bounties' => ['nullable', 'array', 'max:2000'],
+            'meta.bounties.*' => ['string', 'max:16', 'regex:/^-?\d+,-?\d+$/'],
+            // the hero's chronicle: newest last, capped in the game at 80 entries
+            'meta.chronicle' => ['nullable', 'array', 'max:80'],
+            'meta.chronicle.*' => ['array:lv,at,t,ts'],
+            'meta.chronicle.*.lv' => ['required', 'integer', 'min:1', 'max:20000'],
+            'meta.chronicle.*.at' => ['nullable', 'string', 'max:60'],
+            'meta.chronicle.*.t' => ['required', 'string', 'max:200'],
+            'meta.chronicle.*.ts' => ['nullable', 'integer', 'min:0'],
             'meta.nemesis' => ['nullable', 'array:foe,slain'],
             'meta.nemesis.slain' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'meta.nemesis.foe' => ['nullable', 'array:kind,name,gold,wins,lvl'],

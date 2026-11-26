@@ -406,6 +406,20 @@ class CharacterTest extends TestCase
         $this->actingAs($user)->postJson('/api/character', $state + ['meta' => ['story6' => ['s' => 3]]])->assertUnprocessable();
     }
 
+    public function test_claimed_bounties_and_the_chronicle_are_saved_and_checked(): void
+    {
+        $user = User::factory()->create();
+        $user->character()->create(['name' => 'Ayla']);
+        $state = ['event' => 'progress', 'floor' => 0, 'level' => 5, 'xp' => 0, 'gold' => 10, 'hp' => 30, 'max_hp' => 30, 'atk' => 4, 'kills' => 0, 'bag' => []];
+        $meta = ['bounties' => ['3,4', '-2,0'], 'chronicle' => [['lv' => 5, 'at' => 'Jinling', 't' => 'Reached level 5.', 'ts' => 1795722575637]]];
+
+        $this->actingAs($user)->postJson('/api/character', $state + ['meta' => $meta])->assertOk()->assertJson(['meta' => $meta]);
+        foreach ([['bounties' => ['not a town']], ['bounties' => array_fill(0, 2001, '1,1')], ['chronicle' => [['lv' => 0, 't' => 'x']]],
+            ['chronicle' => [['lv' => 1, 't' => str_repeat('x', 201)]]], ['chronicle' => [['lv' => 1, 't' => 'x', 'evil' => 1]]], ['chronicle' => array_fill(0, 81, ['lv' => 1, 't' => 'x'])]] as $bad) {
+            $this->actingAs($user)->postJson('/api/character', $state + ['meta' => $bad])->assertUnprocessable();
+        }
+    }
+
     public function test_story_answers_are_saved_and_checked(): void
     {
         $user = User::factory()->create();
