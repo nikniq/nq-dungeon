@@ -155,7 +155,25 @@
         <div class="equip"><span class="muted">Relic</span> <b id="inv-relic">None</b></div>
       </div>
       <div class="bag"><span class="muted">Bag</span> <ul id="inv-bag" class="itemlist compact"></ul></div>
+      <button type="button" class="sheet-open" id="sheet-open">Character sheet <kbd>I</kbd></button>
     </div>
+    <dialog id="sheet" class="sheet" aria-labelledby="sheet-title">
+      <div class="sheet-top">
+        <h2 id="sheet-title">Your hero</h2>
+        <button type="button" class="sheet-close" id="sheet-close" aria-label="Close">✕</button>
+      </div>
+      <div class="sheet-body">
+        <div class="sheet-figure">
+          <canvas id="sheet-portrait" width="192" height="192" aria-label="Your hero in their gear"></canvas>
+          <p id="sheet-name" class="sheet-name"></p>
+        </div>
+        <div class="sheet-slots" id="sheet-slots"></div>
+        <dl class="sheet-stats" id="sheet-stats"></dl>
+      </div>
+      <h3 class="sheet-h">Bag <span class="muted" id="sheet-bagcount"></span></h3>
+      <ul class="sheet-bag" id="sheet-bag"></ul>
+      <p class="muted small sheet-hint">Click an item in the bag to equip or use it. <kbd>I</kbd> or <kbd>Esc</kbd> closes.</p>
+    </dialog>
     <details class="legend-box" open>
       <summary>What's on screen</summary>
       <ul id="legend" class="legend"></ul>
@@ -192,5 +210,6 @@
       buildings: @json(['slots' => config('game.building_slots'), 'costs' => config('game.building_costs'), 'types' => config('game.buildings')]),
     };
   </script>
+  <script src="{{ asset('js/item-icons.js') }}?v={{ filemtime(public_path('js/item-icons.js')) }}"></script>
   <script src="{{ asset('js/script.js') }}?v={{ filemtime(public_path('js/script.js')) }}"></script>
 @endsection

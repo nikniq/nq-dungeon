@@ -97,7 +97,9 @@ class CharacterController extends Controller
             'meta.blessing.name' => ['nullable', 'string', 'max:40'],
             'meta.encounters' => ['nullable', 'integer', 'min:0', 'max:1000000'],
             'meta.room' => ['nullable', 'boolean'],
-            'meta.stash' => ['nullable', 'array', 'max:20'],
+            'meta.stash' => ['nullable', 'array', 'max:50'],   // 20, plus three chest upgrades of 10
+            'meta.pack' => ['nullable', 'integer', 'min:0', 'max:4'],
+            'meta.chest' => ['nullable', 'integer', 'min:0', 'max:3'],
             'meta.stash.*' => [fn ($a, $v, $fail) => Character::validItem($v, ['weapons', 'armor', 'consumables', 'relics']) || $fail('Unknown item.')],
             'meta.deepest' => ['nullable', 'integer', 'min:0', 'max:99'],
             'meta.game' => ['nullable', 'integer', 'min:0', 'max:1000000'],

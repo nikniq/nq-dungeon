@@ -129,7 +129,16 @@ const PERKS = {
   nimble:      { name: 'Nimble',      desc: 'Dodge one melee hit in four',               max: 1 },
 };
 const perkCount = (id) => (player && player.perks ? player.perks.filter((p) => p === id).length : 0);
-const bagSize = () => ITEMS.bag_size + 4 * perkCount('packrat');
+// bags bought from merchants (meta.pack, a tier) add slots on top of the base and Packrat
+const PACKS = [
+  { name: 'Sturdy satchel', slots: 3, cost: 120, blurb: 'Oiled leather with a proper buckle.' },
+  { name: "Traveller's pack", slots: 3, cost: 350, blurb: 'Two straps, a frame, and pockets for everything.' },
+  { name: "Pathfinder's rucksack", slots: 3, cost: 800, blurb: 'The kind the mapmakers carry over the mountains.' },
+  { name: 'Bottomless haversack', slots: 3, cost: 1800, blurb: 'Bigger inside than out. Nobody asks how.' },
+];
+const packTier = () => Math.min(PACKS.length, Math.max(0, Number(player && player.meta && player.meta.pack) || 0));
+const packSlots = (tier) => PACKS.slice(0, tier).reduce((n, P) => n + P.slots, 0);
+const bagSize = () => ITEMS.bag_size + 4 * perkCount('packrat') + packSlots(packTier());
 let perkChoices = null;   // the three on offer while the picker is open
 let perkCursor = 0;       // the card the arrow keys have highlighted
 let aboard = false;       // the hero is at sea in their own ship
@@ -225,6 +234,7 @@ const ACHIEVEMENTS = {
   abyss25:     { label: 'Reached floor 25 of the Deep', title: 'Lord of the Deep' },
   wayfarer:    { label: 'Met ten strangers on the road', title: 'the Wayfarer' },
   grudge:      { label: 'Slew your nemesis', title: 'the Unforgetting' },
+  packmule:    { label: 'Bought the Bottomless haversack', title: 'the Pack Mule' },
   grudge3:     { label: 'Settled three grudges', title: 'Grudgebearer' },
   postern:     { label: "Found the Queen's postern", title: 'the Sly' },
   vault:       { label: 'Broke into a secret vault', title: 'the Delver of Secrets' },
@@ -429,7 +439,7 @@ async function saveProgress(event, keepalive = false) {
         meta: { visited: player.meta.visited.slice(-80), second_wind: !!player.meta.second_wind, pets: petsState(),
           story: story(), places: player.meta.places.slice(-400), looted: player.meta.looted.slice(-400), found: player.meta.found,
           bestiary: player.meta.bestiary || {}, blessing: player.meta.blessing && player.meta.blessing.turns > 0 ? player.meta.blessing : null, realm: realmState(), encounters: player.meta.encounters || 0,
-          room: !!player.meta.room, story6: player.meta.story6 || null, nemesis: player.meta.nemesis || null, bounties: player.meta.bounties || [], chronicle: (player.meta.chronicle || []).slice(-CHRONICLE_MAX), game: player.meta.game || 0, fairs: player.meta.fairs || 0, watches: player.meta.watches || 0, stash: stash(), deepest: player.meta.deepest || 0, rq: player.meta.rq || {}, horse: !!player.meta.horse, ship: player.meta.ship || null, charts: player.meta.charts || [], treasures: player.meta.treasures || 0, secrets: player.meta.secrets || [], story2: player.meta.story2 || null, story3: player.meta.story3 || null, story4: player.meta.story4 || null, story5: player.meta.story5 || null, delve: player.meta.delve || null, arena: player.meta.arena || 0, rod: !!player.meta.rod, forged: !!player.meta.forged, trials: player.meta.trials || 0, skills: player.meta.skills || {}, terra: terraList().slice(0, TERRA_MAX), wood: terraStock('wood'), stone: terraStock('stone'), war: war(), act2: act2(), lairs: lairState(), rescued: player.meta.rescued || 0 },
+          room: !!player.meta.room, story6: player.meta.story6 || null, nemesis: player.meta.nemesis || null, bounties: player.meta.bounties || [], pack: packTier(), chest: chestTier(), chronicle: (player.meta.chronicle || []).slice(-CHRONICLE_MAX), game: player.meta.game || 0, fairs: player.meta.fairs || 0, watches: player.meta.watches || 0, stash: stash(), deepest: player.meta.deepest || 0, rq: player.meta.rq || {}, horse: !!player.meta.horse, ship: player.meta.ship || null, charts: player.meta.charts || [], treasures: player.meta.treasures || 0, secrets: player.meta.secrets || [], story2: player.meta.story2 || null, story3: player.meta.story3 || null, story4: player.meta.story4 || null, story5: player.meta.story5 || null, delve: player.meta.delve || null, arena: player.meta.arena || 0, rod: !!player.meta.rod, forged: !!player.meta.forged, trials: player.meta.trials || 0, skills: player.meta.skills || {}, terra: terraList().slice(0, TERRA_MAX), wood: terraStock('wood'), stone: terraStock('stone'), war: war(), act2: act2(), lairs: lairState(), rescued: player.meta.rescued || 0 },
         relic: player.relic || null,
         weapon_plus: player.weaponPlus || 0, armor_plus: player.armorPlus || 0 }),
     });
@@ -11279,6 +11289,7 @@ window.addEventListener('keydown', (e) => {
   }
   if (controlsOpen()) { if (['Escape', '?', 'Enter'].includes(e.key)) { e.preventDefault(); toggleControls(false); } return; }
   if (settingsOpen()) { if (['Escape', 'o', 'O'].includes(e.key)) { e.preventDefault(); toggleSettings(false); } return; }
+  if (sheetOpen()) { if (e.key === 'i' || e.key === 'I' || e.key === 'Escape') { e.preventDefault(); toggleSheet(false); } return; }   // nothing else moves the hero behind the sheet
   if (e.key === 'o' || e.key === 'O') { e.preventDefault(); toggleSettings(true); return; }
   if (e.key === '?') { e.preventDefault(); toggleControls(true); return; }
   if (journalOpen) { journalKey(e); return; }
@@ -11305,6 +11316,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'm' || e.key === 'M') { questsOpen = false; toggleMap(); return; }
   if (mapOpen && ['+', '=', '-', '_'].includes(e.key)) { e.preventDefault(); setMapZoom(mapZoom + (e.key === '-' || e.key === '_' ? 1 : -1)); return; }
   if (e.key === 'q' || e.key === 'Q') { mapOpen = false; questsOpen = !questsOpen; draw(); return; }
+  if (e.key === 'i' || e.key === 'I') { toggleSheet(true); return; }
   if (e.key === 'c' || e.key === 'C') { makeCamp(); return; }
   if (e.key === 'j' || e.key === 'J') { mapOpen = false; questsOpen = false; journalOpen = true; draw(); return; }
   if (e.key === 'n' || e.key === 'N') { toggleSound(); return; }
@@ -11578,9 +11590,66 @@ function renderInventory() {
     const use = kind === 'consumable' ? (itemInfo(id).use === 'bomb' ? 'Throw' : itemInfo(id).use === 'return' ? 'Read' : 'Drink') : kind === 'relic' ? 'Wear' : 'Equip';
     btn.textContent = use;
     btn.addEventListener('click', () => kind === 'consumable' ? useItem(idx) : equip(idx));
-    li.append(itemLabel(id), btn);
+    li.append(iconImg(id), itemLabel(id), btn);
     invBag.appendChild(li);
   });
+  renderSheet();
+}
+// an <img> of an item's icon, for lists
+function iconImg(id, cls = 'item-icon') {
+  const img = document.createElement('img'); img.className = cls; img.alt = ''; img.width = img.height = 24;
+  try { img.src = itemIcon(id); } catch (e) { /* the icon painter failed to load: words alone still work */ }
+  return img;
+}
+// ---------- the character sheet (I) ----------
+// The hero large, in their gear, with the three equipped slots, their numbers and the bag as a grid.
+const sheetEl = document.getElementById('sheet');
+const sheetOpen = () => !!sheetEl && sheetEl.open;
+function toggleSheet(show = !sheetOpen()) {
+  if (!sheetEl || !player) return;
+  if (show) { renderSheet(true); sheetEl.showModal(); } else sheetEl.close();
+}
+document.getElementById('sheet-open')?.addEventListener('click', () => toggleSheet(true));
+document.getElementById('sheet-close')?.addEventListener('click', () => toggleSheet(false));
+sheetEl?.addEventListener('click', (e) => { if (e.target === sheetEl) toggleSheet(false); });   // a click on the backdrop
+function renderSheet(force = false) {
+  if (!sheetEl || !player || (!force && !sheetOpen())) return;
+  const pc = document.getElementById('sheet-portrait'), g = pc.getContext('2d');
+  g.imageSmoothingEnabled = false; g.clearRect(0, 0, pc.width, pc.height);
+  const grad = g.createRadialGradient(pc.width / 2, pc.height * 0.55, 6, pc.width / 2, pc.height * 0.55, pc.width * 0.7);
+  grad.addColorStop(0, '#1c4a60'); grad.addColorStop(1, '#06202c'); g.fillStyle = grad; g.fillRect(0, 0, pc.width, pc.height);
+  g.fillStyle = 'rgba(0,0,0,0.35)'; g.beginPath(); g.ellipse(pc.width / 2, pc.height - 18, pc.width * 0.3, 8, 0, 0, Math.PI * 2); g.fill();
+  const img = sprite(playerSprite()), size = img.width * Math.floor((pc.width - 16) / img.width);
+  g.drawImage(img, (pc.width - size) / 2, pc.height - size - 10, size, size);
+  document.getElementById('sheet-name').textContent = `${heroClass().name}${player.title ? ', ' + player.title : ''} · level ${player.level}`;
+  const slots = document.getElementById('sheet-slots'); slots.innerHTML = '';
+  const plus = (n) => (n ? ` +${n}` : '');
+  for (const [label, id, extra, empty] of [['Weapon', player.weapon, plus(player.weaponPlus), 'Bare hands'], ['Armor', player.armor, plus(player.armorPlus), 'None'], ['Relic', player.relic, '', 'None']]) {
+    const box = document.createElement('div'); box.className = 'sheet-slot' + (id ? '' : ' empty');
+    const frame = document.createElement('div'); frame.className = 'slot-frame';
+    if (id) frame.append(iconImg(id, 'slot-icon'));
+    const txt = document.createElement('div');
+    const it = id ? itemInfo(id) : null;
+    txt.innerHTML = `<span class="muted">${label}</span>`;
+    const b = document.createElement('b'); b.textContent = it ? it.name + extra : empty; txt.append(b);
+    if (it) { const d = document.createElement('small'); d.textContent = ITEMS.relics[baseOf(id)] ? it.desc : itemLabel(id).replace(it.name, '').replace(/^[ ,]+/, ''); txt.append(d); }
+    box.append(frame, txt); slots.append(box);
+  }
+  const stats = document.getElementById('sheet-stats'); stats.innerHTML = '';
+  for (const [k, v] of [['Health', `${player.hp} / ${player.maxHp}`], ['Attack', player.atk + weaponAtk()], ['Defence', armorDef()], ['Gold', player.gold.toLocaleString()],
+    ['Monsters slain', (player.lifetimeKills || 0).toLocaleString()], ['Achievements', player.achievements.length], ['Perks', (player.perks || []).length ? player.perks.map((p) => (PERKS[p] || { name: p }).name).join(', ') : 'none yet']]) {
+    const dt = document.createElement('dt'); dt.textContent = k; const dd = document.createElement('dd'); dd.textContent = v; stats.append(dt, dd);
+  }
+  document.getElementById('sheet-bagcount').textContent = `${player.bag.length} / ${bagSize()}`;
+  const bag = document.getElementById('sheet-bag'); bag.innerHTML = '';
+  player.bag.forEach((id, idx) => {
+    const li = document.createElement('li'), btn = document.createElement('button'); btn.type = 'button';
+    btn.title = itemLabel(id); btn.setAttribute('aria-label', itemLabel(id));
+    btn.append(iconImg(id, 'bag-icon'));
+    btn.addEventListener('click', () => { itemKind(id) === 'consumable' ? useItem(idx) : equip(idx); renderSheet(true); });
+    li.append(btn); bag.append(li);
+  });
+  for (let i = player.bag.length; i < bagSize(); i++) { const li = document.createElement('li'); li.className = 'free'; bag.append(li); }
 }
 function bagFull() { return player.bag.length >= bagSize(); }
 function setRelic(id) {
@@ -11824,12 +11893,17 @@ function shopRow(label, button, onClick, disabled = false) {
 }
 // A room rented once opens a storage chest at every inn: the innkeepers' guild
 // carries it between towns. What is in it is safe when you fall.
-const ROOM_COST = 250, STASH_SIZE = 20;
+const ROOM_COST = 250, STASH_BASE = 20;
+// a bigger chest at the inns (meta.chest, a tier), once the room is rented
+const CHESTS = [{ name: 'an iron-bound trunk', slots: 10, cost: 300 }, { name: 'a strongbox with a second lid', slots: 10, cost: 900 }, { name: "a guild vault's own shelf", slots: 10, cost: 2000 }];
+const chestTier = () => Math.min(CHESTS.length, Math.max(0, Number(player && player.meta && player.meta.chest) || 0));
+const stashSize = () => STASH_BASE + CHESTS.slice(0, chestTier()).reduce((n, C) => n + C.slots, 0);
+const STASH_MAX = STASH_BASE + CHESTS.reduce((n, C) => n + C.slots, 0);
 const stash = () => player.meta.stash || (player.meta.stash = []);
 function stashRows() {
   const rows = [];
   if (!player.meta.room) {
-    rows.push(shopRow(`Rent a room for good: a storage chest at every inn, ${STASH_SIZE} items, safe even if you fall`, `Rent ${ROOM_COST}g`, () => {
+    rows.push(shopRow(`Rent a room for good: a storage chest at every inn, ${STASH_BASE} items, safe even if you fall`, `Rent ${ROOM_COST}g`, () => {
       if (player.gold < ROOM_COST) return;
       player.gold -= ROOM_COST; player.meta.room = true; sfx.play('chest');
       log('The innkeeper hands you a brass key. "Any inn in the four realms will know it. Your chest travels with the guild wagons."', 'good');
@@ -11839,7 +11913,7 @@ function stashRows() {
     return rows;
   }
   const S = stash();
-  const head = document.createElement('li'); head.className = 'empty stash-head'; head.textContent = `Your chest (${S.length}/${STASH_SIZE})${S.length ? '' : ': empty'}`; rows.push(head);
+  const head = document.createElement('li'); head.className = 'empty stash-head'; head.textContent = `Your chest (${S.length}/${stashSize()})${S.length ? '' : ': empty'}`; rows.push(head);
   S.forEach((id, i) => rows.push(shopRow(`${itemLabel(id)}`, 'Take', () => {
     if (bagFull()) return;
     player.bag.push(S.splice(i, 1)[0]); log(`You take the ${itemInfo(id).name} from your chest.`);
@@ -11848,11 +11922,19 @@ function stashRows() {
   if (player.bag.length) {
     const h2 = document.createElement('li'); h2.className = 'empty stash-head'; h2.textContent = 'From your bag'; rows.push(h2);
     player.bag.forEach((id, i) => rows.push(shopRow(`${itemLabel(id)}`, 'Store', () => {
-      if (S.length >= STASH_SIZE) return;
+      if (S.length >= stashSize()) return;
       S.push(player.bag.splice(i, 1)[0]); log(`You lock the ${itemInfo(id).name} in your chest.`);
       updateStats(); renderShop(); draw(); saveProgress('progress');
-    }, S.length >= STASH_SIZE)));
+    }, S.length >= stashSize())));
   }
+  const next = CHESTS[chestTier()];
+  if (next) rows.push(shopRow(`A bigger chest: ${next.name}, +${next.slots} slots (${stashSize()} → ${stashSize() + next.slots})`, `Upgrade ${next.cost}g`, () => {
+    if (player.gold < next.cost || chestTier() >= CHESTS.length) return;
+    player.gold -= next.cost; player.meta.chest = chestTier() + 1; sfx.play('chest');
+    log(`The innkeeper's lad hauls in ${next.name}. Your chest now holds ${stashSize()} things, at every inn.`, 'good');
+    updateStats(); renderShop(); draw(); saveProgress('progress');
+  }, player.gold < next.cost));
+  else rows.push(shopRow(`Your chest is as big as the guild makes them (${stashSize()} slots).`));
   return rows;
 }
 // A horse from the stables of any city or castle: in the open wilds every step
@@ -12197,6 +12279,17 @@ function renderShop() {
     }, player.gold < 30)); }
   if (shopKind === 'smithy' || shopKind === 'royal') shopBuy.appendChild(upgradeRow('weapon'));
   if (shopKind === 'armoury' || shopKind === 'royal') shopBuy.appendChild(upgradeRow('armor'));
+  if (shopKind === 'shop') {
+    const P = PACKS[packTier()];
+    if (P) shopBuy.appendChild(shopRow(`${P.name}: +${P.slots} bag slots (${bagSize()} → ${bagSize() + P.slots}). ${P.blurb}`, `Buy ${P.cost}g`, () => {
+      if (player.gold < P.cost || packTier() >= PACKS.length) return;
+      player.gold -= P.cost; player.meta.pack = packTier() + 1; sfx.play('chest');
+      log(`You swap your old bag for a ${P.name.toLowerCase()}. It holds ${bagSize()} things now.`, 'good');
+      if (packTier() >= PACKS.length) unlock('packmule');
+      updateStats(); renderShop(); draw(); saveProgress('progress');
+    }, player.gold < P.cost));
+    else shopBuy.appendChild(shopRow(`Your ${PACKS[PACKS.length - 1].name.toLowerCase()} is the finest bag money can buy (${bagSize()} slots).`));
+  }
   const stock = Object.entries({ ...ITEMS.weapons, ...ITEMS.armor, ...ITEMS.consumables }).filter(([id, it]) => SHOPS[shopKind].stock(id, it));
   for (const [id] of stock) {
     const li = document.createElement('li');
@@ -12459,7 +12552,7 @@ function startRun(saved) {
     floor = saved.floor || TOWN;
     Object.assign(player, { hp: saved.hp, maxHp: saved.max_hp, atk: saved.atk, level: saved.level, xp: saved.xp, gold: saved.gold,
       weapon: itemInfo(saved.weapon) ? saved.weapon : null, armor: itemInfo(saved.armor) ? saved.armor : null,
-      bag: (saved.bag || []).filter(itemInfo).slice(0, ITEMS.bag_size),
+      bag: (saved.bag || []).filter(itemInfo).slice(0, ITEMS.bag_size + 4 + packSlots(PACKS.length)),   // the largest bag possible: perks and packs are not loaded yet
       quests: Array.isArray(saved.quests) ? saved.quests.filter((q) => q && q.id && q.kind && q.label).slice(-12) : [],
       questsDone: saved.quests_done || 0, cls: CLASSES[saved.class] ? saved.class : 'warrior',
       perks: Array.isArray(saved.perks) ? saved.perks.filter((id) => PERKS[id]) : [],
@@ -12471,7 +12564,7 @@ function startRun(saved) {
         bestiary: saved.meta?.bestiary && !Array.isArray(saved.meta.bestiary) ? saved.meta.bestiary : {},
         story: saved.meta?.story && saved.meta.story.phase ? saved.meta.story : null, blessing: saved.meta?.blessing || null,
         realm: { rank: 0, standing: 0, oath: false, guild: false, bank: 0, ...(saved.meta?.realm || {}) }, encounters: Number(saved.meta?.encounters) || 0,
-        room: !!saved.meta?.room, stash: Array.isArray(saved.meta?.stash) ? saved.meta.stash.filter(itemInfo).slice(0, STASH_SIZE) : [], deepest: Number(saved.meta?.deepest) || 0,
+        room: !!saved.meta?.room, stash: Array.isArray(saved.meta?.stash) ? saved.meta.stash.filter(itemInfo).slice(0, STASH_MAX) : [], pack: Math.min(PACKS.length, Math.max(0, Number(saved.meta?.pack) | 0)), chest: Math.min(CHESTS.length, Math.max(0, Number(saved.meta?.chest) | 0)), deepest: Number(saved.meta?.deepest) || 0,
         rq: saved.meta?.rq && !Array.isArray(saved.meta.rq) ? saved.meta.rq : {}, horse: !!saved.meta?.horse, forged: !!saved.meta?.forged, trials: Number(saved.meta?.trials) || 0, terra: Array.isArray(saved.meta?.terra) ? saved.meta.terra.filter((e) => /^-?\d+,-?\d+,[grctb]$/.test(e)).slice(0, 1500) : [], wood: Number(saved.meta?.wood) || 0, stone: Number(saved.meta?.stone) || 0, skills: saved.meta?.skills && !Array.isArray(saved.meta.skills) ? Object.fromEntries(Object.entries(saved.meta.skills).filter(([k, v]) => SKILL_NODES[k] && Number.isInteger(v) && v > 0).map(([k, v]) => [k, Math.min(v, SKILL_NODES[k].max)])) : {}, arena: Number(saved.meta?.arena) || 0, rod: !!saved.meta?.rod,
         story2: saved.meta?.story2 && Number.isInteger(saved.meta.story2.s) ? { s: Math.max(0, Math.min(3, saved.meta.story2.s)), met: !!saved.meta.story2.met, mem: Array.isArray(saved.meta.story2.mem) ? saved.meta.story2.mem.filter((k) => ['jadeseal', 'sunlotus', 'bearcharm'].includes(k)).slice(0, 3) : [], gift: ['name', 'breath', 'sleep', 'none'].includes(saved.meta.story2.gift) ? saved.meta.story2.gift : null } : null,
         story3: saved.meta?.story3 && Number.isInteger(saved.meta.story3.s) ? { s: Math.max(0, Math.min(2, saved.meta.story3.s)) } : null,
@@ -12548,7 +12641,7 @@ const pad = { prev: [], lastMove: 0 };
 window.addEventListener('gamepadconnected', (e) => { log(`Gamepad connected. Stick moves; A ability, B potion, X wait, Y quests, Start map.`, 'good'); draw(); });
 function pollGamepad(now) {
   const gp = navigator.getGamepads ? [...navigator.getGamepads()].find(Boolean) : null;
-  if (!gp) return;
+  if (!gp || sheetOpen()) return;
   const down = (i) => !!(gp.buttons[i] && gp.buttons[i].pressed);
   const edge = (i) => down(i) && !pad.prev[i];
   let dx = 0, dy = 0;

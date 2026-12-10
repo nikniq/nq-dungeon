@@ -1048,6 +1048,23 @@ defaults to `https://nikniq.com`. Accounts are matched the same way as Google
 (`app/Support/SocialSignIn.php`): the portal id first, then a verified email, else
 a new hero. Run `php artisan migrate` for the `users.nikniq_id` column.
 
+## Bags, chests, icons and the character sheet
+
+- **Bigger bags**: every merchant sells four bag upgrades in turn (satchel 120g,
+  traveller's pack 350g, pathfinder's rucksack 800g, bottomless haversack 1800g),
+  each +3 slots: 12 → 24, or 28 with the Packrat perk. Buying the last earns
+  "the Pack Mule". Saved as `meta.pack` (0-4).
+- **Bigger inn chest**: once the room is rented, the inn sells three chest
+  upgrades (300g, 900g, 2000g), each +10 slots: 20 → 50. Saved as `meta.chest` (0-3).
+- Loading a save no longer trims the bag to the base 12 slots, which used to drop
+  the items in a Packrat hero's extra slots.
+- **Item icons**: `public_html/js/item-icons.js` paints a 16×16 pixel icon for every
+  item from a few archetypes (blade, axe, potion, cloak, gem...) with each item's own
+  colours. A new item without an entry in its `LOOK` table gets its kind's generic icon.
+- **Character sheet** (`I`, or the button under the inventory): the hero large in
+  their gear, the weapon, armour and relic slots, their numbers, and the bag as an
+  icon grid. Click an item to equip or use it.
+
 ## Admin insights
 
 Under `/admin` (admin flag only), next to users, heroes, posts and structures:

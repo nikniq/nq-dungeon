@@ -329,7 +329,7 @@ class CharacterTest extends TestCase
         $this->actingAs($user)->postJson('/api/character', $state + ['meta' => ['room' => true, 'stash' => ['longsword', 'crown', 'potion'], 'deepest' => 12]])->assertOk()
             ->assertJson(['meta' => ['room' => true, 'stash' => ['longsword', 'crown', 'potion'], 'deepest' => 12]]);
         $this->actingAs($user)->postJson('/api/character', $state + ['meta' => ['stash' => ['excalibur']]])->assertUnprocessable();
-        $this->actingAs($user)->postJson('/api/character', $state + ['meta' => ['stash' => array_fill(0, 21, 'potion')]])->assertUnprocessable();
+        $this->actingAs($user)->postJson('/api/character', $state + ['meta' => ['stash' => array_fill(0, 51, 'potion')]])->assertUnprocessable();
         $this->actingAs($user)->postJson('/api/character', $state + ['meta' => ['deepest' => 500]])->assertUnprocessable();
         $this->get('/heroes/Ayla')->assertOk()->assertSee('Deepest in the Deep')->assertSee('Floor 12');
     }
@@ -416,6 +416,19 @@ class CharacterTest extends TestCase
         $this->actingAs($user)->postJson('/api/character', $state + ['meta' => $meta])->assertOk()->assertJson(['meta' => $meta]);
         foreach ([['bounties' => ['not a town']], ['bounties' => array_fill(0, 2001, '1,1')], ['chronicle' => [['lv' => 0, 't' => 'x']]],
             ['chronicle' => [['lv' => 1, 't' => str_repeat('x', 201)]]], ['chronicle' => [['lv' => 1, 't' => 'x', 'evil' => 1]]], ['chronicle' => array_fill(0, 81, ['lv' => 1, 't' => 'x'])]] as $bad) {
+            $this->actingAs($user)->postJson('/api/character', $state + ['meta' => $bad])->assertUnprocessable();
+        }
+    }
+
+    public function test_bag_and_chest_upgrades_are_saved_and_a_bigger_chest_fits(): void
+    {
+        $user = User::factory()->create();
+        $user->character()->create(['name' => 'Ayla']);
+        $state = ['event' => 'progress', 'floor' => 0, 'level' => 5, 'xp' => 0, 'gold' => 10, 'hp' => 30, 'max_hp' => 30, 'atk' => 4, 'kills' => 0, 'bag' => array_fill(0, 28, 'potion')];
+        $meta = ['pack' => 4, 'chest' => 3, 'room' => true, 'stash' => array_fill(0, 50, 'potion')];
+
+        $this->actingAs($user)->postJson('/api/character', $state + ['meta' => $meta])->assertOk()->assertJsonPath('meta.pack', 4)->assertJsonPath('meta.chest', 3);
+        foreach ([['pack' => 5], ['chest' => 4], ['pack' => -1], ['stash' => array_fill(0, 51, 'potion')]] as $bad) {
             $this->actingAs($user)->postJson('/api/character', $state + ['meta' => $bad])->assertUnprocessable();
         }
     }
