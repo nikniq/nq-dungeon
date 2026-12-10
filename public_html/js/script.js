@@ -7338,16 +7338,32 @@ const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-
 function drawAmbience(now, x0, y0, x1, y1) {
   if (REDUCED_MOTION) return;   // the player's device asked for less movement
   if (scene === 'world') {
+    // the water takes the sky's colour: amber glints at dusk; at night it darkens, cools,
+    // and the moon lays a path of silver across it towards the hero
+    const phase = dayPhase(), dusk = phase === 'dusk', night = phase === 'night';
+    const glint = dusk ? '255,196,120' : night ? '214,226,255' : '224,242,254';
+    const moonCol = Math.floor((cam.x + canvas.width * 0.72) / T);   // the moon hangs up and to the right of the view; its path runs down the water below it
     for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) {
       if (groundAt(c, r) !== GROUND.WATER) continue;
       const X = c * T - cam.x, Y = r * T - cam.y;
       const swell = Math.sin(now / 1300 + c * 0.55 + r * 0.35);
       ctx.fillStyle = swell > 0 ? `rgba(147,197,253,${0.07 * swell})` : `rgba(8,20,60,${-0.08 * swell})`;
       ctx.fillRect(X, Y, T, T);
-      if (noise(c, r, 92) < 0.3) {
-        const ph = (now / 2400 + noise(c, r, 91)) % 1, a = Math.sin(ph * Math.PI) * 0.55;
-        ctx.fillStyle = `rgba(224,242,254,${a})`;
+      if (night) { ctx.fillStyle = 'rgba(4,10,34,0.32)'; ctx.fillRect(X, Y, T, T); }
+      else if (dusk) { ctx.fillStyle = 'rgba(255,140,70,0.10)'; ctx.fillRect(X, Y, T, T); }
+      if (noise(c, r, 92) < (night ? 0.18 : 0.3)) {
+        const ph = (now / 2400 + noise(c, r, 91)) % 1, a = Math.sin(ph * Math.PI) * (night ? 0.4 : 0.55);
+        ctx.fillStyle = `rgba(${glint},${a})`;
         ctx.fillRect(Math.round(X + 4 + ph * 16), Math.round(Y + 8 + noise(c, r, 93) * 16), 8, 2);
+      }
+      if (night) {
+        const d = Math.abs(c - moonCol);
+        if (d <= 2) {   // the moon's path: short silver dashes that shiver along the swell
+          const w = 1 - d / 3, sh = Math.sin(now / 500 + r * 1.7 + c);
+          ctx.fillStyle = `rgba(236,242,255,${(0.4 + 0.45 * Math.max(0, sh)) * w})`;   // bright, because the night light-map dims it again
+          ctx.fillRect(Math.round(X + 6 + sh * 3), Math.round(Y + 6), Math.round(T - 12), 2);
+          ctx.fillRect(Math.round(X + 10 - sh * 3), Math.round(Y + 18), Math.round(T - 18), 2);
+        }
       }
     }
     if (dayPhase() === 'night' && !aboard) {
