@@ -7320,6 +7320,46 @@ vignette = buildVignette();
 // A small hop while gliding from one tile to the next.
 const hop = (o) => { const d = Math.hypot(o.x - (o.rx ?? o.x), o.y - (o.ry ?? o.y)); return d > 0.02 && d <= 1.05 ? Math.sin(Math.min(1, d) * Math.PI) * 0.12 : 0; };
 
+// ---------- ambience ----------
+// Drawn every frame over the cached ground: water that moves (a slow swell and glints that
+// slide along it), fireflies over grass at night, and dust drifting in dungeon light.
+// Everything is anchored to world tiles, so it scrolls with the land, not the screen.
+const REDUCED_MOTION = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+function drawAmbience(now, x0, y0, x1, y1) {
+  if (REDUCED_MOTION) return;   // the player's device asked for less movement
+  if (scene === 'world') {
+    for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) {
+      if (groundAt(c, r) !== GROUND.WATER) continue;
+      const X = c * T - cam.x, Y = r * T - cam.y;
+      const swell = Math.sin(now / 1300 + c * 0.55 + r * 0.35);
+      ctx.fillStyle = swell > 0 ? `rgba(147,197,253,${0.07 * swell})` : `rgba(8,20,60,${-0.08 * swell})`;
+      ctx.fillRect(X, Y, T, T);
+      if (noise(c, r, 92) < 0.3) {
+        const ph = (now / 2400 + noise(c, r, 91)) % 1, a = Math.sin(ph * Math.PI) * 0.55;
+        ctx.fillStyle = `rgba(224,242,254,${a})`;
+        ctx.fillRect(Math.round(X + 4 + ph * 16), Math.round(Y + 8 + noise(c, r, 93) * 16), 8, 2);
+      }
+    }
+    if (dayPhase() === 'night' && !aboard) {
+      for (let r = y0 - (y0 % 3); r <= y1; r += 3) for (let c = x0 - (x0 % 3); c <= x1; c += 3) {
+        if (noise(c, r, 94) > 0.35 || groundAt(c, r) !== GROUND.GRASS || townContaining(c, r)) continue;
+        const k = noise(c, r, 95) * 50, x = (c + 1.5) * T - cam.x + Math.sin(now / 1700 + k) * T * 1.2, y = (r + 1.5) * T - cam.y + Math.cos(now / 2300 + k * 1.3) * T * 0.9;
+        const a = 0.35 + 0.45 * Math.max(0, Math.sin(now / 600 + k * 2));
+        const glow = ctx.createRadialGradient(x, y, 0, x, y, 7); glow.addColorStop(0, `rgba(217,249,157,${a})`); glow.addColorStop(1, 'rgba(217,249,157,0)');
+        ctx.fillStyle = glow; ctx.fillRect(x - 7, y - 7, 14, 14);
+        ctx.fillStyle = `rgba(250,255,200,${a})`; ctx.fillRect(Math.round(x) - 1, Math.round(y) - 1, 2, 2);
+      }
+    }
+  } else if (scene === 'dungeon') {
+    for (let r = y0 - (y0 % 2); r <= y1; r += 2) for (let c = x0 - (x0 % 2); c <= x1; c += 2) {
+      if (noise(c, r, 96) > 0.3 || !visible.has(key(c, r)) || !walkable(getTile(c, r))) continue;
+      const k = noise(c, r, 97), ph = (now / 7000 + k) % 1;
+      const x = c * T - cam.x + T * (0.2 + 0.6 * k) + Math.sin(now / 1500 + k * 20) * 5, y = r * T - cam.y + T * (1 - ph * 1.6);
+      ctx.fillStyle = `rgba(226,232,240,${Math.sin(ph * Math.PI) * 0.35})`;
+      ctx.fillRect(Math.round(x), Math.round(y), 2, 2);
+    }
+  }
+}
 function draw() {
   if (!player || scene === null) return;
   const now = performance.now();
@@ -7344,6 +7384,7 @@ function drawScene(now) {
   ctx.drawImage(bg, bgOrigin.x - cam.x, bgOrigin.y - cam.y);
   const { x0, y0, x1, y1 } = viewBounds();
   const inView = (o) => o.x >= x0 && o.x <= x1 && o.y >= y0 && o.y <= y1;
+  drawAmbience(now, x0, y0, x1, y1);
   if (inTown()) for (const town of nearbyTowns(player.x, player.y, 1)) {
     if (town.cx < x0 || town.cx > x1 || town.cy < y0 || town.cy > y1) continue;
     // the town fountain: a round stone basin with a spout in the middle, drawn every frame so the water moves
