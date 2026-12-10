@@ -7340,8 +7340,8 @@ function drawAmbience(now, x0, y0, x1, y1) {
   if (scene === 'world') {
     // the water takes the sky's colour: amber glints at dusk; at night it darkens, cools,
     // and the moon lays a path of silver across it towards the hero
-    const phase = dayPhase(), dusk = phase === 'dusk', night = phase === 'night';
-    const glint = dusk ? '255,196,120' : night ? '214,226,255' : '224,242,254';
+    const phase = dayPhase(), dusk = phase === 'dusk', night = phase === 'night', dawn = phase === 'dawn';
+    const glint = dusk ? '255,196,120' : night ? '214,226,255' : dawn ? '255,214,222' : '224,242,254';
     const moonCol = Math.floor((cam.x + canvas.width * 0.72) / T);   // the moon hangs up and to the right of the view; its path runs down the water below it
     for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) {
       if (groundAt(c, r) !== GROUND.WATER) continue;
@@ -7351,6 +7351,7 @@ function drawAmbience(now, x0, y0, x1, y1) {
       ctx.fillRect(X, Y, T, T);
       if (night) { ctx.fillStyle = 'rgba(4,10,34,0.32)'; ctx.fillRect(X, Y, T, T); }
       else if (dusk) { ctx.fillStyle = 'rgba(255,140,70,0.10)'; ctx.fillRect(X, Y, T, T); }
+      else if (dawn) { ctx.fillStyle = 'rgba(255,170,190,0.08)'; ctx.fillRect(X, Y, T, T); }
       if (noise(c, r, 92) < (night ? 0.18 : 0.3)) {
         const ph = (now / 2400 + noise(c, r, 91)) % 1, a = Math.sin(ph * Math.PI) * (night ? 0.4 : 0.55);
         ctx.fillStyle = `rgba(${glint},${a})`;
