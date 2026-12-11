@@ -1061,6 +1061,9 @@ a new hero. Run `php artisan migrate` for the `users.nikniq_id` column.
 - **Item icons**: `public_html/js/item-icons.js` paints a 16×16 pixel icon for every
   item from a few archetypes (blade, axe, potion, cloak, gem...) with each item's own
   colours. A new item without an entry in its `LOOK` table gets its kind's generic icon.
+- **Sell spare gear**: when the bag holds two or more weapons or armour that are no
+  better than what the hero wears, the shop's sell list offers to sell them all at once
+  (`spareGear`, `sellSpare`). Upgrades, potions and relics are kept.
 - **Character sheet** (`I`, or the button under the inventory): the hero large in
   their gear, the weapon, armour and relic slots, their numbers, and the bag as an
   icon grid. Click an item to equip or use it.

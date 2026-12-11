@@ -12335,6 +12335,11 @@ function renderShop() {
   if (player.armor) owned.push({ id: player.armor, where: 'armor' });
   player.bag.forEach((id, idx) => { if (itemKind(id) !== 'relic') owned.push({ id, where: idx }); });
   if (!owned.length) { const li = document.createElement('li'); li.className = 'empty'; li.textContent = 'Nothing to sell'; shopSell.appendChild(li); }
+  const spare = spareGear();
+  if (spare.length > 1) {
+    const total = spare.reduce((s, i) => s + sellPrice(player.bag[i]), 0);
+    shopSell.appendChild(shopRow(`Spare gear: ${spare.length} weapons and armour in your bag that are no better than what you wear.`, `Sell all ${total}g`, sellSpare));
+  }
   for (const o of owned) {
     const li = document.createElement('li');
     const btn = document.createElement('button');
@@ -12536,6 +12541,23 @@ function sell(o) {
   player.gold += price;
   if (player.gold >= 1000) unlock('rich');
   log(`You sell the ${itemInfo(o.id).name} for ${price} gold.`, 'good');
+  updateStats(); renderShop(); draw();
+}
+// Bag slots holding a weapon or armour that is not an upgrade on what the hero wears.
+function spareGear() {
+  const out = [];
+  player.bag.forEach((id, i) => { const c = compareToWorn(id); if (c && c.cls !== 'up') out.push(i); });
+  return out;
+}
+function sellSpare() {
+  const idx = spareGear();
+  if (!idx.length) return;
+  let total = 0;
+  for (const i of idx.slice().reverse()) { total += sellPrice(player.bag[i]); player.bag.splice(i, 1); }
+  player.gold += total;
+  if (player.gold >= 1000) unlock('rich');
+  sfx.play('chest');
+  log(`You sell ${idx.length} pieces of spare gear for ${total} gold.`, 'good');
   updateStats(); renderShop(); draw();
 }
 document.getElementById('shop-close')?.addEventListener('click', closeShop);
