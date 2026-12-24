@@ -5785,10 +5785,16 @@ function drawShots(g, now) {
   }
 }
 const floats = [];
-function floatText(x, y, text, color) {
+function floatText(x, y, text, color, big = false) {
   if (!settings.numbers && /^[-+]\d/.test(String(text))) return;
-  floats.push({ x, y, text, color, at: performance.now() });
+  const now = performance.now(), near = floats.filter((f) => f.x === x && f.y === y && now - f.at < 350).length;
+  floats.push({ x, y, text, color, big, at: now, dx: near ? (near % 2 ? 10 : -10) * Math.ceil(near / 2) : 0, lift: near * 7 });
 }
+// A beat of stillness when a blow really lands: the world holds for a few frames.
+let hitStop = 0;
+function freeze(ms) { hitStop = Math.max(hitStop, performance.now() + ms); }
+// Monsters that just died, fading where they fell.
+const corpses = [];
 function settle(o) { o.rx = o.x; o.ry = o.y; }
 function animate(now) {
   const ease = (o) => {
@@ -5812,8 +5818,9 @@ function updateCamera() {
 // Offset in pixels for a creature's lunge towards what it just attacked.
 function lunge(o, now) {
   if (!o.lunge || now > o.lunge.until) return [0, 0];
-  const f = (o.lunge.until - now) / 140;
-  return [o.lunge.dx * 8 * f, o.lunge.dy * 8 * f];
+  const l = o.lunge.first && now < o.lunge.first.until ? o.lunge.first : o.lunge;   // a recoil plays out before the counter-blow
+  const f = Math.min(1, (l.until - now) / 140), mag = l.mag ?? 8;
+  return [l.dx * mag * f, l.dy * mag * f];
 }
 function viewBounds() {
   return { x0: Math.floor(cam.x / T) - 1, y0: Math.floor(cam.y / T) - 1, x1: Math.ceil((cam.x + canvas.width) / T) + 1, y1: Math.ceil((cam.y + canvas.height) / T) + 1 };
@@ -7304,7 +7311,7 @@ function burst(tx, ty, color, n = 10, speed = 90, opts = {}) {
   if (particles.length > 600) particles.splice(0, particles.length - 600);
 }
 function drawParticles(g, now) {
-  const dt = Math.min(50, Math.max(0, now - (lastFrame || now))) / 1000; lastFrame = now;
+  const dt = now < hitStop ? 0 : Math.min(50, Math.max(0, now - (lastFrame || now))) / 1000; lastFrame = now;
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     p.life += dt * 1000;
@@ -7390,7 +7397,7 @@ function drawAmbience(now, x0, y0, x1, y1) {
 function draw() {
   if (!player || scene === null) return;
   const now = performance.now();
-  animate(now);
+  if (now >= hitStop) animate(now);
   ctx.save();
   if (shake && now < shake.until) { const k = (shake.until - now) / 220; ctx.translate((Math.random() - 0.5) * shake.mag * 2 * k, (Math.random() - 0.5) * shake.mag * 2 * k); } else shake = null;
   drawScene(now);
@@ -7704,13 +7711,22 @@ function drawScene(now) {
     if (!floorDef(interior.house, interior.level || 0).open) applyLighting(ctx, 'rgba(25,12,2,0.32)', lights);
     else if (dayClock() >= 0.66) applyLighting(ctx, 'rgba(6,12,40,0.5)', lights);
   }
+  for (let i = corpses.length - 1; i >= 0; i--) {
+    const c = corpses[i], age = now - c.at;
+    if (age > 380) { corpses.splice(i, 1); continue; }
+    const k = age / 380;
+    drawSprite(ctx, c.sprite, c.x, c.y + k * 0.25, (1 - k) * 0.9, c.pad + k * 6, c.flip, age < 90);
+  }
+  ctx.globalAlpha = 1;
   drawParticles(ctx, now);
   drawShots(ctx, now);
   for (let i = floats.length - 1; i >= 0; i--) {
     const f = floats[i], age = now - f.at;
-    if (age > 800) { floats.splice(i, 1); continue; }
-    const fx = f.x * T - cam.x + T / 2, fy = f.y * T - cam.y - age / 40 - Math.sin(Math.min(1, age / 250) * Math.PI) * 6;
-    ctx.globalAlpha = 1 - age / 800; ctx.font = 'bold 15px sans-serif'; ctx.textAlign = 'center';
+    const life = f.big ? 1100 : 800;
+    if (age > life) { floats.splice(i, 1); continue; }
+    const pop = 1 + (f.big ? 0.7 : 0.35) * Math.max(0, 1 - age / 140);
+    const fx = f.x * T - cam.x + T / 2 + (f.dx || 0), fy = f.y * T - cam.y - age / 40 - (f.lift || 0) - Math.sin(Math.min(1, age / 250) * Math.PI) * (f.big ? 10 : 6);
+    ctx.globalAlpha = Math.min(1, 1.6 * (1 - age / life)); ctx.font = `bold ${Math.round((f.big ? 21 : 15) * pop)}px sans-serif`; ctx.textAlign = 'center';
     ctx.fillStyle = 'rgba(8,10,20,0.85)'; ctx.fillText(f.text, fx + 1, fy + 1);
     ctx.fillStyle = f.color; ctx.fillText(f.text, fx, fy);
     ctx.textAlign = 'start'; ctx.globalAlpha = 1;
@@ -7719,6 +7735,12 @@ function drawScene(now) {
   if (bubble) { if (now > bubble.until) bubble = null; else drawBubble(ctx, bubble); }
   { const mine = mp.bubbles.get('me'); if (mine && now < mine.until) drawBubble(ctx, { x: player.rx ?? player.x, y: (player.ry ?? player.y) - 0.5, text: mine.text }); }
   if (inspected) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(inspected.x * T - cam.x + 1, inspected.y * T - cam.y + 1, T - 2, T - 2); }
+  if (player && player.hurtAt && now - player.hurtAt < 320) {
+    const t = (now - player.hurtAt) / 320, a = (1 - t) * Math.min(0.55, 0.18 + (player.hurtAmt || 0));
+    const vg = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, Math.min(canvas.width, canvas.height) * 0.3, canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) * 0.7);
+    vg.addColorStop(0, 'rgba(200,0,0,0)'); vg.addColorStop(1, `rgba(200,0,0,${a})`);
+    ctx.fillStyle = vg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
   drawHud(ctx, now);
   if (isTouch && !mapOpen && !questsOpen && !perkChoices) drawTouchButtons(ctx);
   if (player && !gameOver && player.hp > 0 && player.hp <= player.maxHp * 0.3 && !mapOpen && !journalOpen) {
@@ -8888,12 +8910,13 @@ function playerAttack(m) {
   m.struck = turn; m.reeling = 0;
   let dmg = Math.max(1, player.atk + weaponAtk() + rnd(2) + mastery(m.type.name) - (m.mod === 'armored' ? 2 : 0));
   const notes = [];
-  if (sneak) { dmg *= w === 'dagger' ? 3 : 2; notes.push('Sneak attack!'); tip('sneak', 'Sleeping monsters take double damage from your first blow, triple with a dagger. Creep up on them.'); }
-  else if (w === 'short_sword' && Math.random() < 0.2) { dmg *= 2; notes.push('Critical hit!'); }
+  let big = false;
+  if (sneak) { big = true; dmg *= w === 'dagger' ? 3 : 2; notes.push('Sneak attack!'); tip('sneak', 'Sleeping monsters take double damage from your first blow, triple with a dagger. Creep up on them.'); }
+  else if (w === 'short_sword' && Math.random() < 0.2) { big = true; dmg *= 2; notes.push('Critical hit!'); }
   if (w === 'dagger' && Math.random() < 0.2) { const extra = Math.max(1, Math.floor(dmg / 2)); dmg += extra; notes.push('You stab twice!'); }
   if (waterAt(m.x, m.y) && !m.type.flies) { dmg = Math.ceil(dmg * 1.25); notes.push('It flounders in the water!'); }
   const wa = wornAffix('weapon');
-  if (wa && wa.id === 'keen' && !sneak && Math.random() < 0.1 * wa.tier) { dmg *= 2; notes.push('A keen blow: double damage!'); }
+  if (wa && wa.id === 'keen' && !sneak && Math.random() < 0.1 * wa.tier) { big = true; dmg *= 2; notes.push('A keen blow: double damage!'); }
   // the hammer drives the foe back, or into the wall behind it
   if (w === 'warhammer' && solo && !m.boss && m.hp - dmg > 0) {
     const bx = m.x + Math.sign(m.x - player.x), by = m.y + Math.sign(m.y - player.y);
@@ -8902,7 +8925,7 @@ function playerAttack(m) {
     else if (getTile(bx, by) === TILE.WALL && !(scene === 'world' && groundAt(bx, by) === GROUND.WATER)) { dmg += 3; notes.push('Slammed into the wall!'); shakeScreen(3); }
   }
   if (w === 'dawnbreaker') { const sd = Math.ceil(m.maxHp * 0.1); dmg += sd; notes.push('The blade sunders!'); }
-  if (!sneak && skill('brutal') && Math.random() < 0.05 * skill('brutal')) { dmg *= 2; notes.push('A brutal blow!'); }
+  if (!sneak && skill('brutal') && Math.random() < 0.05 * skill('brutal')) { big = true; dmg *= 2; notes.push('A brutal blow!'); }
   if (skill('executioner') && m.hp < m.maxHp / 3) dmg = Math.round(dmg * (1 + 0.15 * skill('executioner')));
   if (m.guard && w !== 'warhammer') { dmg = 1; notes.push('Its shield takes the blow.'); }
   m.hp -= dmg; m.awake = true;
@@ -8925,9 +8948,11 @@ function playerAttack(m) {
   const now = performance.now();
   player.lunge = { dx: Math.sign(m.x - player.x), dy: Math.sign(m.y - player.y), until: now + 140 };
   if (m.x !== player.x) player.face = Math.sign(m.x - player.x);
-  m.flashUntil = now + 120;
-  floatText(m.x, m.y, `-${dmg}`, '#ffd86b');
-  burst(m.x, m.y, '#fff3c4', 7, 140, { glow: true, life: 260, gravity: 0, size: 2 });
+  m.flashUntil = now + (big ? 180 : 120);
+  if (m.hp > 0 && (m.x !== player.x || m.y !== player.y)) m.lunge = { dx: Math.sign(m.x - player.x), dy: Math.sign(m.y - player.y), until: now + 140, mag: big ? 7 : 4 };
+  floatText(m.x, m.y, big ? `-${dmg}!` : `-${dmg}`, big ? '#ffb347' : '#ffd86b', big);
+  burst(m.x, m.y, '#fff3c4', big ? 16 : 7, big ? 200 : 140, { glow: true, life: big ? 340 : 260, gravity: 0, size: 2 });
+  if (big) { freeze(70); shakeScreen(2, 140); }
   sfx.play('hit');
   if (coopMember()) { coopHit(m, dmg, 'hero'); log(`You hit ${m.boss ? m.name : 'the ' + mName(m)} for ${dmg}.`); }
   else if (m.hp <= 0) killMonster(m);
@@ -8961,6 +8986,8 @@ function killMonster(m) {
     const purse = 20 + floor * 10 + (dungeonDef ? dungeonDef.danger * 8 : 0);
     golds.push({ x: m.x, y: m.y, amount: purse });
   }
+  if (!m.boss && isVisible(m.x, m.y)) corpses.push({ sprite: m.type.sprite, x: m.rx ?? m.x, y: m.ry ?? m.y, pad: m.small ? 8 : 3, flip: m.face === -1, at: performance.now() });
+  freeze(m.boss ? 160 : 45);
   burst(m.x, m.y, '#9ca3af', 14, 60, { gravity: -40, life: 650, size: 4 });
   burst(m.x, m.y, m.boss ? '#ff9b9b' : '#e5e7eb', m.boss ? 40 : 10, m.boss ? 160 : 110, { life: 500, glow: !!m.boss });
   {
@@ -9092,10 +9119,13 @@ function monsterAttack(m, ranged = false) {
   if (m.type.poison && !player.poison && !wearing('frostheart') && !(aa && aa.id === 'warded') && Math.random() < 0.5) { player.poison = 4; log('You are poisoned! A potion will cure it.', 'bad'); sfx.play('poison'); tip('poison', 'Poison costs 1 HP a turn for four turns. Any potion cures it. Press P to drink one from your bag.'); }
   if (ranged) shoot(m.x, m.y, player.x, player.y, m.type.name === 'Shaman' ? 'hex' : 'arrow');
   const now = performance.now();
-  m.lunge = { dx: Math.sign(player.x - m.x), dy: Math.sign(player.y - m.y), until: now + 140 };
+  { const r = m.lunge && m.lunge.mag && now < m.lunge.until ? m.lunge : null;
+    m.lunge = { dx: Math.sign(player.x - m.x), dy: Math.sign(player.y - m.y), until: (r ? r.until : now) + 140, first: r }; }
   if (player.x !== m.x) m.face = Math.sign(player.x - m.x);
   player.flashUntil = now + 120;
-  floatText(player.x, player.y, `-${dmg}`, '#ff6b6b');
+  player.hurtAt = now; player.hurtAmt = dmg / Math.max(1, player.maxHp);
+  if (!player.lunge || now > player.lunge.until) player.lunge = { dx: Math.sign(player.x - m.x), dy: Math.sign(player.y - m.y), until: now + 120, mag: 3 };
+  floatText(player.x, player.y, `-${dmg}`, '#ff6b6b', dmg >= player.maxHp * 0.25);
   log(`${m.boss || m.band || m.nemesis ? m.name[0].toUpperCase() + m.name.slice(1) : m.type.name} hits you for ${dmg}.`, 'bad');
   lastHurt = { at: turn, by: m.boss || m.band || m.nemesis ? m.name : `${/^[aeiou]/i.test(mName(m)) ? 'an' : 'a'} ${mName(m).toLowerCase()}`, kind: m.boss ? 'boss' : m.type.name, mon: m };
   sfx.play('hurt');
@@ -12571,7 +12601,7 @@ function afterSceneChange() {
   }
   music.setMood(currentMood());
   stopWalk(); hover.path = []; hover.sig = '';
-  bubble = null; closeShop(); clearInspect(); floats.length = 0; particles.length = 0; shots.length = 0; mapOpen = false;
+  bubble = null; closeShop(); clearInspect(); floats.length = 0; particles.length = 0; corpses.length = 0; shots.length = 0; mapOpen = false;
   mp.players.clear(); mpKick();
   settle(player); for (const n of npcs) settle(n);
   placeHound();
