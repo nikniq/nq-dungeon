@@ -16,7 +16,7 @@ const overlayTitle = document.getElementById('overlay-title');
 const overlayText = document.getElementById('overlay-text');
 const restartBtn = document.getElementById('restart');
 
-const TILE = { WALL: 0, FLOOR: 1, EXIT: 2, SHOP: 3, INN: 4, FOUNTAIN: 5, DOOR: 6, FURNITURE: 7, BED: 8, SITE: 9, CHEST: 10, TRAP: 11, WAYSTONE: 12, LAVA: 13, PLACE: 14, WAYOUT: 15, CRACK: 16, SPRING: 17, MONUMENT: 18, PLOT: 19, WARCAMP: 20, SHIP: 21, CAPTIVE: 22, TOTEM: 23, LEVER: 24, ALTAR: 25, TRIAL: 26, UP: 27, DOWN: 28 };
+const TILE = { WALL: 0, FLOOR: 1, EXIT: 2, SHOP: 3, INN: 4, FOUNTAIN: 5, DOOR: 6, FURNITURE: 7, BED: 8, SITE: 9, CHEST: 10, TRAP: 11, WAYSTONE: 12, LAVA: 13, PLACE: 14, WAYOUT: 15, CRACK: 16, SPRING: 17, MONUMENT: 18, PLOT: 19, WARCAMP: 20, SHIP: 21, CAPTIVE: 22, TOTEM: 23, LEVER: 24, ALTAR: 25, TRIAL: 26, UP: 27, DOWN: 28, WELL: 29 };
 const TOWN = 0;           // floor number of the town square
 const FINAL_FLOOR = 5;
 const VIEW_RADIUS = 8;    // how far the hero sees in the dungeon
@@ -373,7 +373,7 @@ function markSeen(x, y) {
   const cx = Math.floor(x / CHUNK), cy = Math.floor(y / CHUNK);
   getChunk(cx, cy).seen[(y - cy * CHUNK) * CHUNK + (x - cx * CHUNK)] = 1;
 }
-const walkable = (t) => t !== TILE.WALL && t !== TILE.FOUNTAIN && t !== TILE.FURNITURE && t !== TILE.CHEST && t !== TILE.WAYSTONE && t !== TILE.PLACE && t !== TILE.WAYOUT && t !== TILE.CRACK && t !== TILE.SPRING && t !== TILE.MONUMENT && t !== TILE.PLOT && t !== TILE.WARCAMP && t !== TILE.SHIP && t !== TILE.CAPTIVE && t !== TILE.TOTEM && t !== TILE.LEVER && t !== TILE.ALTAR && t !== TILE.TRIAL;
+const walkable = (t) => t !== TILE.WALL && t !== TILE.FOUNTAIN && t !== TILE.FURNITURE && t !== TILE.CHEST && t !== TILE.WAYSTONE && t !== TILE.PLACE && t !== TILE.WAYOUT && t !== TILE.CRACK && t !== TILE.SPRING && t !== TILE.MONUMENT && t !== TILE.PLOT && t !== TILE.WARCAMP && t !== TILE.SHIP && t !== TILE.CAPTIVE && t !== TILE.TOTEM && t !== TILE.LEVER && t !== TILE.ALTAR && t !== TILE.TRIAL && t !== TILE.WELL;
 const hazard = (x, y) => getTile(x, y) === TILE.LAVA || (getTile(x, y) === TILE.TRAP && revealedTraps.has(key(x, y)));
 
 // ---------- account save/load ----------
@@ -5427,7 +5427,7 @@ function placeFloorEvents(chunk, rand) {
   chunk.rooms.forEach((rm, i) => {
     if (spawnChunk && i === 0) return;
     const roll = rand();
-    const kind = roll < 0.06 ? TILE.CAPTIVE : roll < 0.15 ? TILE.TOTEM : roll < 0.20 ? TILE.LEVER : roll < 0.25 ? TILE.ALTAR : roll < 0.31 ? TILE.TRIAL : null;
+    const kind = roll < 0.06 ? TILE.CAPTIVE : roll < 0.15 ? TILE.TOTEM : roll < 0.20 ? TILE.LEVER : roll < 0.25 ? TILE.ALTAR : roll < 0.31 ? TILE.TRIAL : roll < 0.35 ? TILE.WELL : null;
     if (!kind) return;
     const x = rm.x + 1 + Math.floor(rand() * Math.max(1, rm.w - 2)), y = rm.y + 1 + Math.floor(rand() * Math.max(1, rm.h - 2));
     if (chunk.tiles[y * CHUNK + x] !== TILE.FLOOR) return;
@@ -5587,6 +5587,27 @@ function pullLever(x, y) {
   for (const ch of chunks.values()) for (let k = 0; k < ch.tiles.length; k++) if (ch.tiles[k] === TILE.TRAP) { ch.tiles[k] = TILE.FLOOR; n++; }
   revealedTraps = new Set(); shakeScreen(4); sfx.play('chest');
   log(n ? `A grinding of gears somewhere in the walls, and the spikes on this floor sink away for good: ${n} traps disarmed.` : 'A grinding of gears. Whatever this lever did, it did it somewhere else.', 'good');
+}
+// A wishing well: toss in gold for a gamble, or drink. Once used, it runs dry.
+function useWell(x, y) {
+  const cost = 20 + floor * 10;
+  showScene([{ who: 'A wishing well', sprite: 'shrine', bg: 'crypt',
+    text: `A ring of old stones round a shaft that goes down further than the light. Coins glint far below, and the air coming up smells of rain. A worn line is cut in the rim: ONE WISH EACH.`,
+    choices: [
+      { label: `Toss in ${cost} gold and wish`, disabled: player.gold < cost, run: () => {
+        player.gold -= cost; const roll = Math.random();
+        if (roll < 0.2) { const won = cost * 3; player.gold += won; floatText(player.x, player.y, `+${won}`, '#ffd86b'); sfx.play('quest'); return `A splash, a pause, and then a gout of water throws coins back over the rim: ${won} gold, more than you gave.`; }
+        if (roll < 0.45) { player.meta.blessing = { name: 'the well\'s wish', atk: 1, def: 2, turns: 300 }; return 'The water far below lights up blue for a heartbeat. You feel watched over: +1 attack and +2 defence for 300 turns.'; }
+        if (roll < 0.7) { player.hp = player.maxHp; restoreMana(); return 'Cool mist rises over you and every ache goes out of you. HP and mana are full.'; }
+        if (roll < 0.85) { potions.push({ x: player.x, y: player.y, heal: 10 }); return 'A bucket you had not noticed creaks up on its own. In it is a stoppered flask: a strong potion, at your feet.'; }
+        const t = MONSTER_TYPES.find((m) => m.name === 'Wraith') || MONSTER_TYPES[0]; let n = 0;
+        for (const [dx, dy] of DIRS) { if (n >= 2) break; const nx = x + dx, ny = y + dy; if (walkable(getTile(nx, ny)) && !getMonsterAt(nx, ny) && !(nx === player.x && ny === player.y)) { addMonster(t, nx, ny); n++; } }
+        return n ? 'Something down there wanted the coins more than it wanted to sleep. It climbs out.' : 'The coins fall, and fall, and never land. Nothing happens. That is somehow worse.'; } },
+      { label: 'Drink from the bucket', run: () => {
+        if (Math.random() < 0.6) { const h = Math.min(player.maxHp - player.hp, Math.ceil(player.maxHp / 3)); player.hp += h; return `Sweet, cold water. You recover ${h} HP.`; }
+        player.poison = 3; return 'The water is brackish and something wriggles in it. You are poisoned.'; } },
+      { label: 'Leave it be', run: () => 'You keep your coins. The well keeps its secrets.' },
+    ] }], () => { setTile(x, y, TILE.FLOOR); bgDirty = true; updateStats(); draw(); });
 }
 function useAltar(x, y) {
   showScene([{ who: 'A dungeon altar', sprite: 'shrine', bg: 'crypt',
@@ -7053,6 +7074,13 @@ function renderBackground() {
       if (t === TILE.CAPTIVE) drawSprite(g, 'captive', c, r, 1, 3);
       if (t === TILE.TOTEM) drawSprite(g, 'totem', c, r, 1, 1);
       if (t === TILE.ALTAR) drawSprite(g, 'shrine', c, r, 1, 0);
+      if (t === TILE.WELL) {   // a stone ring round dark water that catches the light
+        const X = c * T - off.x, Y = r * T - off.y, shimmer = 0.5 + 0.5 * Math.sin(performance.now() / 500 + c);
+        g.fillStyle = '#6b7280'; g.fillRect(X + 4, Y + 6, 24, 22); g.fillStyle = '#4b5563'; g.fillRect(X + 4, Y + 24, 24, 4);
+        g.fillStyle = '#0c2a3a'; g.fillRect(X + 8, Y + 10, 16, 12);
+        g.fillStyle = `rgba(123,223,255,${0.35 + 0.4 * shimmer})`; g.fillRect(X + 11, Y + 14, 4, 2); g.fillRect(X + 17, Y + 17, 3, 2);
+        g.fillStyle = '#8b5a2b'; g.fillRect(X + 5, Y + 1, 2, 7); g.fillRect(X + 25, Y + 1, 2, 7); g.fillRect(X + 5, Y + 1, 22, 2);
+      }
       if (t === TILE.TRIAL) {   // a ring of standing stones round a rune that breathes
         const X = c * T - off.x, Y = r * T - off.y, live = trial && trial.x === c && trial.y === r, pulse = 0.55 + 0.45 * Math.sin(performance.now() / (live ? 120 : 600));
         g.fillStyle = '#4b5563'; for (const [sx, sy] of [[3, 4], [22, 3], [4, 21], [21, 22]]) g.fillRect(X + sx, Y + sy, 7, 7);
@@ -7935,7 +7963,7 @@ function toggleMap() {
 }
 // The dungeon map: everything the hero has seen on this floor, scaled to fit, with
 // the things worth going back for picked out, and the way down marked.
-const DMAP_COLOURS = { [TILE.WALL]: '#2b3648', [TILE.FLOOR]: '#6b7280', [TILE.EXIT]: '#ffd86b', [TILE.WAYOUT]: '#f5c542', [TILE.CHEST]: '#e0a040', [TILE.SPRING]: '#7bdfff', [TILE.ALTAR]: '#b18cff', [TILE.TRIAL]: '#ff8c5a', [TILE.TOTEM]: '#7ad36b', [TILE.LAVA]: '#e74c3c', [TILE.CRACK]: '#9ca3af', [TILE.DOOR]: '#8b5a2b', [TILE.SHOP]: '#ffd86b', [TILE.CAPTIVE]: '#ff9ecf', [TILE.LEVER]: '#c0c0c0', [TILE.TRAP]: '#ff6b6b' };
+const DMAP_COLOURS = { [TILE.WALL]: '#2b3648', [TILE.FLOOR]: '#6b7280', [TILE.EXIT]: '#ffd86b', [TILE.WAYOUT]: '#f5c542', [TILE.CHEST]: '#e0a040', [TILE.SPRING]: '#7bdfff', [TILE.ALTAR]: '#b18cff', [TILE.WELL]: '#7bdfff', [TILE.TRIAL]: '#ff8c5a', [TILE.TOTEM]: '#7ad36b', [TILE.LAVA]: '#e74c3c', [TILE.CRACK]: '#9ca3af', [TILE.DOOR]: '#8b5a2b', [TILE.SHOP]: '#ffd86b', [TILE.CAPTIVE]: '#ff9ecf', [TILE.LEVER]: '#c0c0c0', [TILE.TRAP]: '#ff6b6b' };
 const DMAP_LEGEND = [['Stairs down', '#ffd86b'], ['Way out', '#f5c542'], ['Chest', '#e0a040'], ['Spring', '#7bdfff'], ['Altar', '#b18cff'], ['Trial', '#ff8c5a'], ['Trap', '#ff6b6b'], ['Lava', '#e74c3c'], ['Foe', '#ff5c5c'], ['You', '#5fe17a']];
 function drawDungeonMap(g, now) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -8526,6 +8554,7 @@ function describeTile(x, y) {
   if (t === TILE.CAPTIVE) return 'A captive in chains — walk into them to strike the chains off, then lead them to the stairs or the way out';
   if (t === TILE.TOTEM) return `A goblin totem — it calls goblins, ${Math.max(1, TOTEM_GOBLINS - (totemCalls.get(key(x, y)) || 0))} more at most. Walk into it to smash it (${totems.get(key(x, y)) || 3} blows, one with a warhammer)`;
   if (t === TILE.LEVER) return 'A lever in the wall — pull it to sink every spike trap on this floor';
+  if (t === TILE.WELL) return `A wishing well — walk into it to toss in ${20 + floor * 10} gold and make a wish, or drink`;
   if (t === TILE.ALTAR) return 'A dungeon altar — walk into it to make an offering, or drink from its font';
   if (t === TILE.TRIAL) return trial && trial.x === x && trial.y === y ? `${TRIALS[trial.kind].label} is under way: ${trial.turns} turns left` : 'A ring of trial stones — walk into it to take up a trial for a sure reward';
   if (restless.some((b) => b.x === x && b.y === y)) return `Stirring bones — a skeleton rises in ${restless.find((b) => b.x === x && b.y === y).turns} turns. Walk onto them to scatter them`;
@@ -8565,7 +8594,7 @@ const hover = { x: null, y: null, path: [], sig: '' };
 const occupiedBy = (x, y) => getMonsterAt(x, y) || getNpcAt(x, y) || mpPlayerAt(x, y) || null;
 function interactive(x, y) {
   const t = getTile(x, y);
-  return !!occupiedBy(x, y) || shipAt(x, y) || [TILE.TRIAL, TILE.DOOR, TILE.SHOP, TILE.FURNITURE, TILE.CHEST, TILE.WAYSTONE, TILE.PLACE, TILE.WAYOUT, TILE.CRACK, TILE.SPRING, TILE.MONUMENT, TILE.PLOT, TILE.WARCAMP, TILE.SHIP, TILE.CAPTIVE, TILE.TOTEM, TILE.LEVER, TILE.ALTAR].includes(t);
+  return !!occupiedBy(x, y) || shipAt(x, y) || [TILE.TRIAL, TILE.DOOR, TILE.SHOP, TILE.FURNITURE, TILE.CHEST, TILE.WAYSTONE, TILE.PLACE, TILE.WAYOUT, TILE.CRACK, TILE.SPRING, TILE.MONUMENT, TILE.PLOT, TILE.WARCAMP, TILE.SHIP, TILE.CAPTIVE, TILE.TOTEM, TILE.LEVER, TILE.ALTAR, TILE.WELL].includes(t);
 }
 // The tiles from the hero to a target (not including the hero's own tile), shortest first.
 function pathTo(tx, ty, limit = 60) {
@@ -8601,7 +8630,7 @@ const EXPLORE_LEAN = 2, EXPLORE_DETOUR = 12, EXPLORE_ROUND = 30;
 const explore = { on: false, timer: null, hp: 0, stairs: false, sig: '', stopped: 0, known: new Set(), noted: new Set(), skip: new Set(), passed: new Set() };   // passed: sleepers the player chose to walk round, not to be asked about again
 let exploreSights = null;
 const sightAt = (x, y) => {
-  exploreSights = exploreSights || new Map([[TILE.EXIT, 'the stairs down'], [TILE.SPRING, 'a healing spring'], [TILE.ALTAR, 'an altar'], [TILE.CAPTIVE, 'a captive in chains'], [TILE.TOTEM, 'a goblin totem'], [TILE.LEVER, 'a lever'], [TILE.TRIAL, 'a ring of trial stones'], [TILE.CRACK, 'a cracked wall'], [TILE.SHOP, 'a merchant']]);
+  exploreSights = exploreSights || new Map([[TILE.EXIT, 'the stairs down'], [TILE.SPRING, 'a healing spring'], [TILE.ALTAR, 'an altar'], [TILE.WELL, 'a wishing well'], [TILE.CAPTIVE, 'a captive in chains'], [TILE.TOTEM, 'a goblin totem'], [TILE.LEVER, 'a lever'], [TILE.TRIAL, 'a ring of trial stones'], [TILE.CRACK, 'a cracked wall'], [TILE.SHOP, 'a merchant']]);
   return exploreSights.get(getTile(x, y));
 };
 const foeName = (m) => m.boss ? m.name : `${/^[aeiou]/i.test(m.type.name) ? 'an' : 'a'} ${m.type.name.toLowerCase()}`;
@@ -9697,6 +9726,7 @@ function tryMove(dx, dy) {
   if (t === TILE.TOTEM) { smashTotem(nx, ny); endTurn(false); return; }
   if (t === TILE.LEVER) { pullLever(nx, ny); endTurn(false); return; }
   if (t === TILE.ALTAR) { useAltar(nx, ny); draw(); return; }
+  if (t === TILE.WELL) { useWell(nx, ny); draw(); return; }
   if (t === TILE.TRIAL) { useTrial(nx, ny); draw(); return; }
   if (t === TILE.WAYOUT) {
     if (turn - wayoutWarned <= 5) { wayoutWarned = -99; leaveDungeon(); return; }
