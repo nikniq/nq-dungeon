@@ -732,6 +732,8 @@ const sfx = (() => {
     if (ctx && !out) { out = ctx.createGain(); out.gain.value = settings.sfx; out.connect(ctx.destination); }
     return ctx;
   };
+  const vary = (f, k = 0.08) => f * (1 - k + Math.random() * 2 * k);   // no two blows quite alike
+  let goldRun = 0, goldAt = 0;
   const tone = (freq, dur, type = 'square', vol = 0.08, slide = 0, delay = 0) => {
     const c = ensure(); if (!c || muted) return;
     const o = c.createOscillator(), g = c.createGain(), t0 = c.currentTime + delay;
@@ -742,9 +744,15 @@ const sfx = (() => {
   };
   const sounds = {
     step: () => tone(150, 0.04, 'triangle', 0.025),
-    hit: () => tone(240, 0.09, 'square', 0.07, -140),
-    hurt: () => tone(120, 0.2, 'sawtooth', 0.07, -70),
-    gold: () => { tone(880, 0.06, 'square', 0.045); tone(1320, 0.09, 'square', 0.045, 0, 0.06); },
+    hit: () => { const f = vary(240); tone(f, 0.09, 'square', 0.07, -f * 0.58); tone(vary(90), 0.06, 'triangle', 0.06, -30); },
+    crit: () => { tone(vary(320, 0.04), 0.12, 'square', 0.08, -220); tone(70, 0.22, 'sawtooth', 0.08, -30); tone(1400, 0.07, 'triangle', 0.04, -600, 0.02); },
+    kill: () => { tone(vary(420), 0.08, 'square', 0.05, -260); tone(vary(160), 0.18, 'triangle', 0.06, -90, 0.05); },
+    hurt: () => tone(vary(120), 0.2, 'sawtooth', 0.07, -70),
+    gold: () => {   // pickups close together climb the scale
+      const now = performance.now(); goldRun = now - goldAt < 1500 ? Math.min(goldRun + 1, 7) : 0; goldAt = now;
+      const up = Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12][goldRun] / 12);
+      tone(880 * up, 0.06, 'square', 0.045); tone(1320 * up, 0.09, 'square', 0.045, 0, 0.06);
+    },
     potion: () => tone(500, 0.14, 'sine', 0.06, 320),
     levelup: () => [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.13, 'square', 0.055, 0, i * 0.09)),
     stairs: () => tone(320, 0.35, 'triangle', 0.06, -220),
@@ -5792,6 +5800,9 @@ function floatText(x, y, text, color, big = false) {
 }
 // A beat of stillness when a blow really lands: the world holds for a few frames.
 let hitStop = 0;
+let levelBanner = null;   // the 'Level N' card that rises over the hero
+const hudFx = { hp: null, ghost: null, ghostAt: 0, gold: null, goldAt: 0, healAt: 0, goldPos: null };
+const coins = [];         // gold flying from the hero up to the purse in the HUD
 function freeze(ms) { hitStop = Math.max(hitStop, performance.now() + ms); }
 // Monsters that just died, fading where they fell.
 const corpses = [];
@@ -7093,13 +7104,48 @@ function drawHud(g, now) {
     g.strokeStyle = 'rgba(255,255,255,0.08)'; g.lineWidth = 1; g.beginPath(); g.roundRect(10.5, 10.5, w - 5, hudH - 5, 6); g.stroke();
     g.fillStyle = '#d6bd62'; for (const [cx, cy] of [[14, 14], [8 + w - 6, 14], [14, 8 + hudH - 6], [8 + w - 6, 8 + hudH - 6]]) g.fillRect(cx - 1, cy - 1, 2, 2); }   // rivets
   g.fillStyle = '#e6eef8'; g.textBaseline = 'top'; g.fillText(text, 18, 14);
+  { // where the purse sits in the HUD, and coins that fly to it when gold comes in
+    const goldText = compact ? `${player.gold}g` : `Gold ${player.gold}`, gw = g.measureText(goldText).width, gx = 18 + g.measureText(text).width - gw;
+    hudFx.goldPos = { x: gx + gw / 2, y: 20 };
+    if (hudFx.gold !== null && player.gold > hudFx.gold && !mapOpen) {
+      const n = Math.min(8, 2 + Math.floor(Math.log2(player.gold - hudFx.gold + 1)));
+      const sx = (player.rx ?? player.x) * T - cam.x + T / 2, sy = (player.ry ?? player.y) * T - cam.y + T / 3;
+      for (let i = 0; i < n; i++) coins.push({ sx: sx + (Math.random() - 0.5) * 16, sy: sy + (Math.random() - 0.5) * 10, at: now + i * 45, arc: 40 + Math.random() * 50 });
+    }
+    hudFx.gold = player.gold;
+    for (let i = coins.length - 1; i >= 0; i--) {
+      const c = coins[i], t = (now - c.at) / 520;
+      if (t < 0) continue;
+      if (t >= 1) { coins.splice(i, 1); hudFx.goldAt = now; continue; }
+      const e = t * t * (3 - 2 * t), x = c.sx + (hudFx.goldPos.x - c.sx) * e, y = c.sy + (hudFx.goldPos.y - c.sy) * e - Math.sin(t * Math.PI) * c.arc;
+      g.fillStyle = '#7a5a10'; g.beginPath(); g.arc(x + 1, y + 1, 4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#f5c542'; g.beginPath(); g.arc(x, y, 4, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#fff6c8'; g.fillRect(Math.round(x - 2), Math.round(y - 2), 2, 2);
+    }
+    if (now - hudFx.goldAt < 260) {   // the purse swells as the coins land
+      const k = 1 - (now - hudFx.goldAt) / 260;
+      g.save(); g.font = `bold ${Math.round((compact ? 11 : 13) * (1 + 0.3 * k))}px sans-serif`; g.textAlign = 'center';
+      g.fillStyle = '#ffd86b'; g.fillText(goldText, hudFx.goldPos.x, 14 - 2 * k); g.restore();
+    }
+  }
   const ratio = Math.max(0, Math.min(1, player.hp / player.maxHp));
   const hpCol = ratio > 0.5 ? '#5fe17a' : ratio > 0.25 ? '#f5c542' : '#ff6b6b';
   if (big) {
     const by = 32, bh = 16, bw = w - 20;
     g.fillStyle = '#06202c'; g.beginPath(); g.roundRect(18, by, bw, bh, 4); g.fill();
+    { // a pale chunk lingers where health was lost, then drains away; a heal glows
+      if (hudFx.hp === null) hudFx.hp = hudFx.ghost = player.hp;
+      if (player.hp < hudFx.hp) { if (hudFx.ghost < hudFx.hp) hudFx.ghost = hudFx.hp; hudFx.ghostAt = now + 350; }
+      else if (player.hp > hudFx.hp) hudFx.healAt = now;
+      hudFx.hp = player.hp;
+      if (hudFx.ghost < player.hp) hudFx.ghost = player.hp;
+      else if (now > hudFx.ghostAt) hudFx.ghost = Math.max(player.hp, hudFx.ghost - Math.max(0.15, (hudFx.ghost - player.hp) * 0.08));
+      const gr = Math.max(0, Math.min(1, hudFx.ghost / player.maxHp));
+      if (gr > ratio) { g.fillStyle = 'rgba(255,230,200,0.75)'; g.beginPath(); g.roundRect(18, by, Math.max(6, bw * gr), bh, 4); g.fill(); }
+    }
     if (ratio > 0) { const bg = g.createLinearGradient(0, by, 0, by + bh); bg.addColorStop(0, shade(hpCol, 0.25)); bg.addColorStop(0.5, hpCol); bg.addColorStop(1, shade(hpCol, -0.35)); g.fillStyle = bg; g.beginPath(); g.roundRect(18, by, Math.max(6, bw * ratio), bh, 4); g.fill(); }
     g.fillStyle = 'rgba(255,255,255,0.22)'; g.fillRect(20, by + 2, Math.max(0, bw * ratio - 4), 3);
+    if (now - hudFx.healAt < 400) { g.fillStyle = `rgba(160,255,190,${0.45 * (1 - (now - hudFx.healAt) / 400)})`; g.beginPath(); g.roundRect(18, by, Math.max(6, bw * ratio), bh, 4); g.fill(); }
     g.strokeStyle = 'rgba(0,0,0,0.5)'; g.lineWidth = 1; g.beginPath(); g.roundRect(18.5, by + 0.5, bw - 1, bh - 1, 4); g.stroke();
     g.font = 'bold 12px sans-serif'; g.textAlign = 'center';
     const hpText = `HP ${player.hp} / ${player.maxHp}${player.poison > 0 ? '  (poisoned)' : ''}`;
@@ -7740,6 +7786,22 @@ function drawScene(now) {
     const vg = ctx.createRadialGradient(canvas.width / 2, canvas.height / 2, Math.min(canvas.width, canvas.height) * 0.3, canvas.width / 2, canvas.height / 2, Math.max(canvas.width, canvas.height) * 0.7);
     vg.addColorStop(0, 'rgba(200,0,0,0)'); vg.addColorStop(1, `rgba(200,0,0,${a})`);
     ctx.fillStyle = vg; ctx.fillRect(0, 0, canvas.width, canvas.height);
+  }
+  if (levelBanner) {
+    const age = now - levelBanner.at;
+    if (age > 1800) levelBanner = null;
+    else {
+      const px = (player.rx ?? player.x) * T - cam.x + T / 2, py = (player.ry ?? player.y) * T - cam.y;
+      const ring = Math.min(1, age / 500);
+      if (ring < 1) { ctx.strokeStyle = `rgba(255,216,107,${1 - ring})`; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(px, py + T / 2, 8 + ring * T * 2.2, 0, Math.PI * 2); ctx.stroke(); }
+      const inK = Math.min(1, age / 220), pop = 1 + 0.4 * (1 - inK) * (1 - inK), a = age > 1400 ? 1 - (age - 1400) / 400 : 1;
+      ctx.save(); ctx.globalAlpha = a; ctx.translate(px, py - 34 - Math.min(age, 1800) / 60); ctx.scale(pop, pop);
+      ctx.font = 'bold 22px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      const label = `Level ${levelBanner.level}!`;
+      ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(40,24,0,0.9)'; ctx.strokeText(label, 0, 0);
+      const lg = ctx.createLinearGradient(0, -11, 0, 11); lg.addColorStop(0, '#fff3b0'); lg.addColorStop(1, '#f0a020');
+      ctx.fillStyle = lg; ctx.fillText(label, 0, 0); ctx.restore();
+    }
   }
   drawHud(ctx, now);
   if (isTouch && !mapOpen && !questsOpen && !perkChoices) drawTouchButtons(ctx);
@@ -8872,6 +8934,7 @@ function gainXp(n) {
     log(`Level up! You are now level ${player.level}. HP and attack increased${settings.autoSkills ? '' : ', and a skill point to spend (K)'}.`, 'good'); skillNudge();
     sfx.play('levelup');
     burst(player.x, player.y, '#ffd86b', 40, 170, { glow: true, gravity: -40, life: 900, size: 3 });
+    levelBanner = { level: player.level, at: performance.now() };
     track('level_up', { level: player.level });
     player.pendingPerks = (player.pendingPerks || 0) + 1;
   }
@@ -8952,7 +9015,7 @@ function playerAttack(m) {
   if (m.hp > 0 && (m.x !== player.x || m.y !== player.y)) m.lunge = { dx: Math.sign(m.x - player.x), dy: Math.sign(m.y - player.y), until: now + 140, mag: big ? 7 : 4 };
   floatText(m.x, m.y, big ? `-${dmg}!` : `-${dmg}`, big ? '#ffb347' : '#ffd86b', big);
   burst(m.x, m.y, '#fff3c4', big ? 16 : 7, big ? 200 : 140, { glow: true, life: big ? 340 : 260, gravity: 0, size: 2 });
-  if (big) { freeze(70); shakeScreen(2, 140); }
+  if (big) { freeze(70); shakeScreen(2, 140); sfx.play('crit'); }
   sfx.play('hit');
   if (coopMember()) { coopHit(m, dmg, 'hero'); log(`You hit ${m.boss ? m.name : 'the ' + mName(m)} for ${dmg}.`); }
   else if (m.hp <= 0) killMonster(m);
@@ -8987,7 +9050,7 @@ function killMonster(m) {
     golds.push({ x: m.x, y: m.y, amount: purse });
   }
   if (!m.boss && isVisible(m.x, m.y)) corpses.push({ sprite: m.type.sprite, x: m.rx ?? m.x, y: m.ry ?? m.y, pad: m.small ? 8 : 3, flip: m.face === -1, at: performance.now() });
-  freeze(m.boss ? 160 : 45);
+  freeze(m.boss ? 160 : 45); if (!m.boss) sfx.play('kill');
   burst(m.x, m.y, '#9ca3af', 14, 60, { gravity: -40, life: 650, size: 4 });
   burst(m.x, m.y, m.boss ? '#ff9b9b' : '#e5e7eb', m.boss ? 40 : 10, m.boss ? 160 : 110, { life: 500, glow: !!m.boss });
   {
@@ -12601,7 +12664,7 @@ function afterSceneChange() {
   }
   music.setMood(currentMood());
   stopWalk(); hover.path = []; hover.sig = '';
-  bubble = null; closeShop(); clearInspect(); floats.length = 0; particles.length = 0; corpses.length = 0; shots.length = 0; mapOpen = false;
+  bubble = null; closeShop(); clearInspect(); floats.length = 0; particles.length = 0; corpses.length = 0; coins.length = 0; levelBanner = null; hudFx.hp = hudFx.gold = null; shots.length = 0; mapOpen = false;
   mp.players.clear(); mpKick();
   settle(player); for (const n of npcs) settle(n);
   placeHound();
