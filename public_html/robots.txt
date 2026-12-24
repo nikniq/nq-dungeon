@@ -1,2 +1,8 @@
 User-agent: *
-Disallow:
+Disallow: /admin
+Disallow: /api/
+Disallow: /character
+Disallow: /password
+Disallow: /verify/
+
+Sitemap: https://dungeon.nikniq.com/sitemap.xml

@@ -6,7 +6,19 @@
   <meta name="csrf-token" content="{{ csrf_token() }}">
   <meta name="description" content="@yield('description', 'Dungeon Affair: a free browser roguelike. Gear up in town, descend five floors, and escape with the gold.')">
   <title>@yield('title', 'Dungeon Affair')</title>
-  @yield('head')
+  <link rel="canonical" href="{{ url()->current() }}">
+  <meta name="theme-color" content="#0b1220">
+  @php($headExtra = trim($__env->yieldContent('head')))
+  @unless (str_contains($headExtra, 'og:title'))
+    <meta property="og:site_name" content="Dungeon Affair">
+    <meta property="og:title" content="@yield('title', 'Dungeon Affair')">
+    <meta property="og:description" content="@yield('description', 'Dungeon Affair: a free browser roguelike. Gear up in town, descend five floors, and escape with the gold.')">
+    <meta property="og:image" content="{{ asset('images/home/og.png') }}">
+    <meta property="og:url" content="{{ url()->current() }}">
+    <meta property="og:type" content="website">
+    <meta name="twitter:card" content="summary_large_image">
+  @endunless
+  {!! $headExtra !!}
   <link rel="stylesheet" href="{{ asset('css/style.css') }}?v={{ filemtime(public_path('css/style.css')) }}">
   @php($gaId = config('services.google_analytics.measurement_id'))
   @if ($gaId && preg_match('/^G-[A-Z0-9]{4,16}$/', $gaId))

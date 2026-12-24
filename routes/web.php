@@ -29,6 +29,7 @@ Route::get('/api/delve', [DelveController::class, 'today'])->name('delve.today')
 // public glossaries, drawn in the browser from the game's own world generator
 Route::get('/world/towns', fn () => view('glossary', ['kind' => 'towns']))->name('world.towns');
 Route::get('/world/characters', fn () => view('glossary', ['kind' => 'characters']))->name('world.characters');
+Route::get('/sitemap.xml', \App\Http\Controllers\SitemapController::class)->name('sitemap');
 Route::redirect('/story', '/world/story', 301);
 Route::get('/world/story', [StoryController::class, 'index'])->name('world.story');
 Route::get('/world/items', fn () => view('items'))->name('world.items');
