@@ -22,9 +22,15 @@ class DailyDelve extends Model
         return $floor * 100 + $kills * 5 + $gold + ($cleared ? 250 : 0);
     }
 
+    /** One day's entries, as a range so the (day, score) index is used whatever time part the driver stores. */
+    public function scopeOnDay($query, string $day)
+    {
+        return $query->where('day', '>=', $day)->where('day', '<', \Carbon\Carbon::parse($day)->addDay()->toDateString());
+    }
+
     /** A day's board, best first. */
     public static function board(string $day, int $limit = 10): Collection
     {
-        return static::with('character')->whereDate('day', $day)->orderByDesc('score')->orderBy('created_at')->limit($limit)->get();
+        return static::with('character')->onDay($day)->orderByDesc('score')->orderBy('created_at')->limit($limit)->get();
     }
 }

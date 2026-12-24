@@ -14,4 +14,10 @@ class HomeTest extends TestCase
         $this->get('/')->assertOk()->assertSee('https://nikniq.com/')->assertSee('Back to nikniq.com');
         $this->get('/play')->assertOk()->assertSee('https://nikniq.com/');
     }
+
+    public function test_pages_carry_security_headers_and_story_redirects(): void
+    {
+        $this->get('/')->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff')->assertHeader('X-Frame-Options', 'SAMEORIGIN')->assertHeader('Referrer-Policy');
+        $this->get('/story')->assertRedirect('/world/story');
+    }
 }

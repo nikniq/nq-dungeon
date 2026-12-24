@@ -22,11 +22,11 @@ class DelveController extends Controller
         $day = now()->toDateString();
         $board = DailyDelve::board($day)->values()->map(fn ($d, $i) => $this->row($d, $i + 1));
         $hero = $request->user()?->character;
-        $mine = $hero ? DailyDelve::where('character_id', $hero->id)->whereDate('day', $day)->first() : null;
-        $rank = $mine ? DailyDelve::whereDate('day', $day)->where('score', '>', $mine->score)->count() + 1 : null;
+        $mine = $hero ? DailyDelve::where('character_id', $hero->id)->onDay($day)->first() : null;
+        $rank = $mine ? DailyDelve::onDay($day)->where('score', '>', $mine->score)->count() + 1 : null;
         $yesterday = DailyDelve::board(now()->subDay()->toDateString(), 1)->first();
 
-        return response()->json(['day' => $day, 'board' => $board, 'entries' => DailyDelve::whereDate('day', $day)->count(),
+        return response()->json(['day' => $day, 'board' => $board, 'entries' => DailyDelve::onDay($day)->count(),
             'mine' => $mine ? $this->row($mine, $rank) : null, 'yesterday' => $yesterday ? $this->row($yesterday, 1) : null]);
     }
 
@@ -39,12 +39,12 @@ class DelveController extends Controller
         $hero = $request->user()->character;
         abort_unless($hero, 422, 'Create a hero first.');
         $day = now()->toDateString();
-        if (DailyDelve::where('character_id', $hero->id)->whereDate('day', $day)->exists()) {
+        if (DailyDelve::where('character_id', $hero->id)->onDay($day)->exists()) {
             return response()->json(['message' => 'One delve a day. Yours is already on the board.'], 409);
         }
         $delve = DailyDelve::create($data + ['character_id' => $hero->id, 'day' => $day, 'score' => DailyDelve::score($data['floor'], $data['kills'], $data['gold'], $data['cleared'])]);
-        $rank = DailyDelve::whereDate('day', $day)->where('score', '>', $delve->score)->count() + 1;
+        $rank = DailyDelve::onDay($day)->where('score', '>', $delve->score)->count() + 1;
 
-        return response()->json(['mine' => $this->row($delve, $rank), 'entries' => DailyDelve::whereDate('day', $day)->count()]);
+        return response()->json(['mine' => $this->row($delve, $rank), 'entries' => DailyDelve::onDay($day)->count()]);
     }
 }
