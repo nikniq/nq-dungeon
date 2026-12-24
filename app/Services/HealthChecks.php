@@ -89,6 +89,25 @@ class HealthChecks
 
                 return $last ? ['ok', 'Last hero saved '.\Carbon\Carbon::parse($last)->diffForHumans()] : ['warn', 'No hero has saved yet'];
             }),
+            $this->guard('Scheduler', function () {
+                $last = Cache::get('scheduler:last-run');
+                if (! $last) {
+                    return ['warn', 'Has never run: add the cron line for php artisan schedule:run (backups and cache pruning depend on it)'];
+                }
+                $ago = now()->timestamp - (int) $last;
+
+                return [$ago > 900 ? 'fail' : 'ok', 'Last ran '.\Carbon\Carbon::createFromTimestamp($last)->diffForHumans().($ago > 900 ? ': cron seems to have stopped' : '')];
+            }),
+            $this->guard('Backups', function () {
+                $files = glob(storage_path('app/private/backups/db-*.json.gz')) ?: [];
+                if (! $files) {
+                    return ['warn', 'No daily backup yet (php artisan db:backup, run by the scheduler)'];
+                }
+                rsort($files);
+                $age = time() - filemtime($files[0]);
+
+                return [$age > 2 * 86400 ? 'fail' : 'ok', count($files).' kept, newest '.basename($files[0]).' ('.HealthChecks::bytes(filesize($files[0])).')'];
+            }),
             $this->guard('Deployed version', function () {
                 $head = @file_get_contents(base_path('.git/HEAD'));
                 if (! $head) {

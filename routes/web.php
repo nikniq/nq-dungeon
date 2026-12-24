@@ -47,9 +47,9 @@ Route::get('/heroes/{character}', [HeroController::class, 'show'])->name('heroes
 
 Route::middleware('guest')->group(function () {
     Route::get('/register', [AuthController::class, 'showRegister'])->name('register');
-    Route::post('/register', [AuthController::class, 'register']);
+    Route::middleware('throttle:register')->post('/register', [AuthController::class, 'register']);
     Route::get('/login', [AuthController::class, 'showLogin'])->name('login');
-    Route::post('/login', [AuthController::class, 'login']);
+    Route::middleware('throttle:login')->post('/login', [AuthController::class, 'login']);
     Route::get('/login/link', [AuthController::class, 'showLinkRequest'])->name('login.link');
     Route::middleware('throttle:5,1')->post('/login/link', [AuthController::class, 'requestLink']);
     Route::get('/auth/google/redirect', [GoogleAuthController::class, 'redirect'])->name('google.redirect');

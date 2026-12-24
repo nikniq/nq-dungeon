@@ -146,4 +146,24 @@ class AdminInsightsTest extends TestCase
         @unlink($file);
         @rmdir($dir);
     }
+
+    public function test_login_is_rate_limited_and_backups_rotate(): void
+    {
+        for ($i = 0; $i < 10; $i++) {
+            $this->post('/login', ['email' => 'victim@example.com', 'password' => 'guess'.$i]);
+        }
+        $this->post('/login', ['email' => 'victim@example.com', 'password' => 'again'])->assertStatus(429);
+
+        $dir = storage_path('app/private/backups');
+        @mkdir($dir, 0777, true);
+        foreach (['2020-01-01', '2020-01-02', '2020-01-03'] as $d) {
+            touch("$dir/db-$d.json.gz");
+        }
+        $this->artisan('db:backup', ['--keep' => 2])->assertSuccessful();
+        $left = glob("$dir/db-*.json.gz");
+        $this->assertCount(2, $left);
+        $this->assertContains("$dir/db-".now()->format('Y-m-d').'.json.gz', $left);
+        array_map('unlink', $left);
+        $this->actingAs($this->admin())->get('/admin/health')->assertSee('Scheduler')->assertSee('Backups');
+    }
 }
