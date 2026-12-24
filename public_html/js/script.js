@@ -748,6 +748,7 @@ const sfx = (() => {
     crit: () => { tone(vary(320, 0.04), 0.12, 'square', 0.08, -220); tone(70, 0.22, 'sawtooth', 0.08, -30); tone(1400, 0.07, 'triangle', 0.04, -600, 0.02); },
     kill: () => { tone(vary(420), 0.08, 'square', 0.05, -260); tone(vary(160), 0.18, 'triangle', 0.06, -90, 0.05); },
     hurt: () => tone(vary(120), 0.2, 'sawtooth', 0.07, -70),
+    notice: () => { tone(vary(1180, 0.03), 0.05, 'square', 0.035); tone(1560, 0.07, 'square', 0.03, 0, 0.05); },
     heart: () => { tone(58, 0.12, 'sine', 0.12, -12); tone(52, 0.14, 'sine', 0.09, -10, 0.17); },
     gold: () => {   // pickups close together climb the scale
       const now = performance.now(); goldRun = now - goldAt < 1500 ? Math.min(goldRun + 1, 7) : 0; goldAt = now;
@@ -5803,7 +5804,16 @@ function floatText(x, y, text, color, big = false) {
 let hitStop = 0;
 let levelBanner = null;
 let sceneCard = null;      // a fade from black and the place's name, after stairs, doors and travel
-let heartAt = 0;   // the 'Level N' card that rises over the hero
+let heartAt = 0;
+const lootPops = [];      // the icon of a fresh find, rising over the hero
+const iconCache = new Map();
+let noticeTurn = -1;
+// A foe that spots the hero shows a '!' (and, once a turn, a sharp note).
+function noticed(m) {
+  if (!isVisible(m.x, m.y) || m.atk <= 0) return;
+  m.alertAt = performance.now();
+  if (noticeTurn !== turn) { noticeTurn = turn; sfx.play('notice'); }
+}   // the 'Level N' card that rises over the hero
 const hudFx = { hp: null, ghost: null, ghostAt: 0, gold: null, goldAt: 0, healAt: 0, goldPos: null };
 const coins = [];         // gold flying from the hero up to the purse in the HUD
 function freeze(ms) { hitStop = Math.max(hitStop, performance.now() + ms); }
@@ -7619,6 +7629,12 @@ function drawScene(now) {
       ctx.strokeStyle = `rgba(255,80,80,${0.45 + 0.25 * Math.sin(now / 160)})`; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.ellipse((m.rx ?? m.x) * T - cam.x + T / 2, (m.ry ?? m.y) * T - cam.y + T - 4, T * 0.4, 6, 0, 0, Math.PI * 2); ctx.stroke();
     }
+    if (m.alertAt && now - m.alertAt < 700) {
+      const age = now - m.alertAt, pop = 1 + 0.6 * Math.max(0, 1 - age / 120), ax = (m.rx ?? m.x) * T - cam.x + T / 2, ay = ly * T - cam.y - (m.boss ? T : 0) - 6 - Math.min(age, 200) / 25;
+      ctx.save(); ctx.globalAlpha = age > 500 ? 1 - (age - 500) / 200 : 1; ctx.translate(ax, ay); ctx.scale(pop, pop);
+      ctx.font = 'bold 18px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(30,0,0,0.9)'; ctx.strokeText('!', 0, 0); ctx.fillStyle = '#ff5a5a'; ctx.fillText('!', 0, 0); ctx.restore();
+    }
     if (m.boss) {
       // two tiles tall, or three for a giant, standing on its own tile; it fades when the hero is behind it
       const tall = m.giant ? 3 : 2, rise = (tall - 1) / 2, top = (ly - (tall - 1)) * T - cam.y, wide = tall * T;
@@ -7813,6 +7829,19 @@ function drawScene(now) {
     }
   }
   if (player && player.hp > 0 && !gameOver && player.hp <= player.maxHp * 0.3 && now - heartAt > 1100 && monsters.some((m) => m.awake && m.hp > 0 && cheb(m, player) <= 6)) { heartAt = now; sfx.play('heart'); }
+  for (let i = lootPops.length - 1; i >= 0; i--) {
+    const lp = lootPops[i], age = now - lp.at - i * 250;
+    if (age < 0) continue;
+    if (age > 1300) { lootPops.splice(i, 1); continue; }
+    const px = (player.rx ?? player.x) * T - cam.x + T / 2, py = (player.ry ?? player.y) * T - cam.y - 10 - Math.min(age, 600) / 20;
+    const pop = 1 + 0.5 * Math.max(0, 1 - age / 160), sz = 26 * pop, a = age > 1000 ? 1 - (age - 1000) / 300 : 1;
+    ctx.save(); ctx.globalAlpha = a;
+    const glow = ctx.createRadialGradient(px, py, 2, px, py, sz);
+    glow.addColorStop(0, lp.magic ? 'rgba(192,132,252,0.75)' : 'rgba(255,240,200,0.55)'); glow.addColorStop(1, 'rgba(0,0,0,0)');
+    ctx.fillStyle = glow; ctx.fillRect(px - sz, py - sz, sz * 2, sz * 2);
+    if (lp.img.complete && lp.img.naturalWidth) { ctx.imageSmoothingEnabled = false; ctx.drawImage(lp.img, px - sz / 2, py - sz / 2, sz, sz); }
+    ctx.restore();
+  }
   if (levelBanner) {
     const age = now - levelBanner.at;
     if (age > 1800) levelBanner = null;
@@ -9249,7 +9278,7 @@ function stepMonsters(swiftOnly = false, heroes = null) {
         if (m.awake && Math.random() < 0.7) { petBitten(pv, m); continue; }
       } }
     const wake = (scene === 'world' ? (dayPhase() === 'night' ? 10 : 6) - (isFoggy() ? 2 : 0) - ([GROUND.ROAD, GROUND.COBBLE].includes(groundAt(player.x, player.y)) && !townContaining(player.x, player.y) ? 2 : 0) : theme === 'moss' ? 3 : 6) - (wearing('wardstone') ? (scene === 'dungeon' && theme === 'moss' ? 1 : 3) : 0);
-    if (!m.awake && dist(m, H) <= wake && (H.me ? isVisible(m.x, m.y) : true) && Math.random() < 0.7) m.awake = true;
+    if (!m.awake && dist(m, H) <= wake && (H.me ? isVisible(m.x, m.y) : true) && Math.random() < 0.7) { m.awake = true; noticed(m); }
     if (m.boss && m.awake && !swiftOnly && bossTurn(m, H, heroes)) continue;
     if (escort && scene === 'dungeon' && dist(m, escort) === 1 && !heroes.some((h) => dist(m, h) === 1) && (m.awake || Math.random() < 0.5)) { m.awake = true; escortHurt(m); if (!escort) continue; continue; }
     if (scene === 'world' && !m.bounty) {
@@ -11907,6 +11936,7 @@ function dropLoot(m) {
   if (!pool.length) return;
   const [base] = pool[rnd(pool.length)], id = rollAffix(base), it = itemInfo(id);
   player.bag.push(id);
+  try { if (!iconCache.has(id)) { const im = new Image(); im.src = itemIcon(id); iconCache.set(id, im); } lootPops.push({ img: iconCache.get(id), at: performance.now(), magic: !!it.magic }); } catch (e) { /* the find still lands in the bag */ }
   log(`The ${m.type.name} drops a ${it.name}${it.magic ? ': ' + it.magic : ''}.`, it.magic ? 'good' : 'good');
   if (it.magic) { sfx.play('win'); floatText(player.x, player.y, '✦ magic', '#c084fc'); unlock('enchanted'); }
 }
@@ -12690,7 +12720,7 @@ function afterSceneChange() {
   }
   music.setMood(currentMood());
   stopWalk(); hover.path = []; hover.sig = '';
-  bubble = null; closeShop(); clearInspect(); floats.length = 0; particles.length = 0; corpses.length = 0; coins.length = 0; hudFx.hp = hudFx.gold = null; sceneCard = { at: performance.now(), text: null }; shots.length = 0; mapOpen = false;
+  bubble = null; closeShop(); clearInspect(); floats.length = 0; particles.length = 0; corpses.length = 0; coins.length = 0; lootPops.length = 0; hudFx.hp = hudFx.gold = null; sceneCard = { at: performance.now(), text: null }; shots.length = 0; mapOpen = false;
   mp.players.clear(); mpKick();
   settle(player); for (const n of npcs) settle(n);
   placeHound();
