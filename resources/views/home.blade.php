@@ -33,6 +33,7 @@
       <li><b>∞</b> floors</li>
     </ul>
   </div>
+  <div class="splash-wrap">
   <a href="{{ route('game') }}" class="splash-art" aria-label="Play Dungeon Affair">
     <video class="shot main" autoplay muted loop playsinline preload="metadata" poster="{{ asset('images/home/play-poster.jpg') }}" width="668" height="494" aria-label="Fourteen seconds of play: a warrior fights a goblin and a skeleton, picks up gold, levels up and opens a chest that bites">
       <source src="{{ asset('images/home/play.mp4') }}" type="video/mp4">
@@ -43,6 +44,8 @@
     <img class="shot inset" src="{{ asset('images/home/port.webp') }}" alt="A port town by the sea, with a pier and a signposted dungeon on the shore" width="788" height="591">
     <img class="peek" src="{{ asset('images/home/goblin.png') }}" alt="" width="144" height="144">
   </a>
+  <button type="button" class="video-toggle" aria-pressed="false" hidden>Pause</button>
+  </div>
 </section>
 
 <section class="bestiary" aria-labelledby="bestiary-h">
@@ -50,7 +53,7 @@
     <h2 id="bestiary-h">What waits below</h2>
     <p class="muted">Rats on the first floor. Then it gets worse.</p>
   </div>
-  <ul class="strip">
+  <ul class="strip" tabindex="0" aria-label="Creatures and heroes of the game">
     @foreach ([['rat', 'Rat'], ['goblin', 'Goblin'], ['spider', 'Spider'], ['bat', 'Bat'], ['skeleton', 'Skeleton'], ['archer', 'Archer'], ['orc', 'Orc'], ['slime', 'Slime'], ['wraith', 'Wraith'], ['mimic', 'Mimic'], ['necromancer', 'Necromancer'], ['zombie', 'Zombie'], ['troll', 'Troll'], ['ent', 'Ent'], ['darkknight', 'Dark knight'], ['basilisk', 'Basilisk'], ['giant', 'Hill giant'], ['wyrm', 'Wyrm'], ['dragon', 'Dragon'], ['kraken', 'Kraken']] as [$file, $name])
       <li><img src="{{ asset('images/home/' . $file . '.png') }}" alt="" width="144" height="144" loading="lazy"><span>{{ $name }}</span></li>
     @endforeach
@@ -207,6 +210,17 @@
 <a href="{{ route('game') }}" class="sticky-play primary" id="sticky-play" hidden>Play free now</a>
 @endsection
 @section('scripts')
+<script>
+  // the clip loops for good, so it can be paused, and it starts paused for anyone who asks for less motion
+  (function () {
+    const v = document.querySelector('.splash-art video'), b = document.querySelector('.video-toggle');
+    if (!v || !b) return;
+    const set = (paused) => { paused ? v.pause() : v.play().catch(() => {}); b.textContent = paused ? 'Play' : 'Pause'; b.setAttribute('aria-pressed', String(paused)); b.setAttribute('aria-label', paused ? 'Play the gameplay clip' : 'Pause the gameplay clip'); };
+    b.hidden = false;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); set(true); } else set(false);
+    b.addEventListener('click', () => set(!v.paused));
+  })();
+</script>
 <script>
   // on a phone the play button follows once the first one has scrolled away
   (() => {

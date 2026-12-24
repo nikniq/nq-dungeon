@@ -35,6 +35,7 @@
   @endif
 </head>
 <body class="@yield('body-class')">
+  <a class="skip-link" href="#main">Skip to content</a>
   <div class="container">
     <header class="top">
       <h1><a href="{{ route('home') }}" class="plain">Dungeon Affair</a></h1>
@@ -56,10 +57,12 @@
         @endauth
       </nav>
     </header>
+    <main id="main" tabindex="-1">
     @if (session('status'))
-      <p class="flash">{{ session('status') }}</p>
+      <p class="flash" role="status">{{ session('status') }}</p>
     @endif
     @yield('content')
+    </main>
     <footer class="foot muted small">
       <a href="{{ route('home') }}">About</a> · <a href="{{ route('news.index') }}">News</a> · <a href="{{ route('heroes.index') }}">Heroes</a> · <a href="{{ route('world.story') }}">Story</a> · <a href="{{ route('world.towns') }}">Towns</a> · <a href="{{ route('world.characters') }}">Characters</a> · <a href="{{ route('world.items') }}">Items</a> · <a href="{{ route('game') }}">Play</a> · <a href="{{ route('privacy') }}">Privacy</a> · <a href="https://nikniq.com/">Back to nikniq.com</a>
     </footer>

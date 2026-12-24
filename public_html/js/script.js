@@ -12875,12 +12875,11 @@ function renderGlossary(kind) {
   const section = (title, cards) => { const h = document.createElement('h3'); h.className = 'realm'; h.textContent = title; root.appendChild(h); const grid = document.createElement('div'); grid.className = 'cards'; for (const c of cards) grid.appendChild(c); root.appendChild(grid); };
   // every card opens a detail sheet: `detail` builds its figures when asked, and the card's own text is the fallback
   const card = (sprites, title, sub, body, search, detail) => {
-    const el = document.createElement('div'); el.className = 'card pick'; el.dataset.search = search.toLowerCase(); el.id = slug(title); el.tabIndex = 0; el.setAttribute('role', 'button');
+    const el = document.createElement('div'); el.className = 'card pick'; el.dataset.search = search.toLowerCase(); el.id = slug(title);
     const art = thumb(sprites); el.appendChild(art);
-    const d = document.createElement('div'); d.innerHTML = `<h4>${esc(title)}${sub ? `<small>${esc(sub)}</small>` : ''}</h4>${body}`; el.appendChild(d);
+    const d = document.createElement('div'); d.innerHTML = `<h4><button type="button" class="card-open">${esc(title)}</button>${sub ? `<small>${esc(sub)}</small>` : ''}</h4>${body}`; el.appendChild(d);
     el.open = () => { if (!window.showDetail) return; let more = null; try { more = detail ? detail() : null; } catch (e) { more = null; } window.showDetail({ title, sub, art, hash: el.id, ...(more || { html: body }) }); };
-    el.addEventListener('click', (e) => { if (!e.target.closest('a')) el.open(); });
-    el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.open(); } });
+    el.addEventListener('click', (e) => { if (!e.target.closest('a')) el.open(); });   // the title is a real button, so keyboards reach it too
     return el;
   };
   // A town's figures, worked out from the same generator the game walks on.

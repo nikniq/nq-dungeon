@@ -341,7 +341,7 @@ body.landing{background:#0b1220 radial-gradient(ellipse 900px 520px at 70% -80px
 .last-call h2{margin:0 0 6px;font-size:2rem;color:#fff}
 .last-call p{margin:0 0 20px;color:#d6e6f5;font-size:1.05rem}
 .last-call a.primary.big{padding:13px 28px;font-size:1.08rem;box-shadow:0 6px 24px rgba(95,225,122,.35)}
-@media (max-width:860px){.splash{grid-template-columns:1fr;gap:28px}.splash-art{margin:12px 0 44px;order:-1}.splash-copy h2{font-size:2.2rem}.class-cards,.steps{grid-template-columns:1fr}.gallery{grid-template-columns:1fr}.splash-art .inset{left:-6px}.splash-art .peek{right:-6px;top:-24px}}
+@media (max-width:860px){.splash{grid-template-columns:1fr;gap:28px}.splash-wrap{order:-1}.splash-art{margin:12px 0 44px}.splash-copy h2{font-size:2.2rem}.class-cards,.steps{grid-template-columns:1fr}.gallery{grid-template-columns:1fr}.splash-art .inset{left:-6px}.splash-art .peek{right:-6px;top:-24px}}
 @media (max-width:480px){.splash-copy h2{font-size:1.9rem}.landing .section-head h2{font-size:1.5rem}.splash-art .inset{width:52%;bottom:-28px}.steps img,.gallery img{height:170px}.last-call{padding:40px 16px}.last-call h2{font-size:1.5rem}}
 @media (max-width:640px){.board{overflow-x:auto}.ranks{font-size:.88rem}.ranks th,.ranks td{padding:6px 5px}}
 /* the landing page, second pass: a clip of real play, class links, questions, a play button that follows on phones */
@@ -367,7 +367,7 @@ body.landing{background:#0b1220 radial-gradient(ellipse 900px 520px at 70% -80px
 .catalog tr.pick:hover td,.catalog tr.pick:focus td{background:rgba(123,223,255,.08)}
 .catalog tr.pick:focus{outline:2px solid #7bdfff;outline-offset:-2px}
 .glossary .card.pick{transition:border-color .12s ease,transform .12s ease}
-.glossary .card.pick:hover,.glossary .card.pick:focus{border-color:#7bdfff;transform:translateY(-2px);outline:none}
+.glossary .card.pick:hover,.glossary .card.pick:focus-within{border-color:#7bdfff;transform:translateY(-2px);outline:none}
 .pick-hint{margin:8px 0 0}
 .detail{width:min(680px,calc(100vw - 24px));max-height:calc(100vh - 32px);padding:20px 22px;border:1px solid #2a5673;border-radius:12px;background:#081a26;color:#e6eef8;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 .detail::backdrop{background:rgba(4,8,14,.72)}
@@ -463,3 +463,17 @@ body.landing{background:#0b1220 radial-gradient(ellipse 900px 520px at 70% -80px
 /* account: the delete section stays folded until asked for */
 .danger-zone { margin: 18px 0; border: 1px solid rgba(255,107,107,0.35); border-radius: 8px; padding: 10px 14px; }
 .danger-zone summary { cursor: pointer; color: #ff8a8a; font-weight: 600; }
+
+/* glossary cards: the title is the keyboard-reachable button; links in card text are underlined so they stand out from it */
+.card-open{all:unset;cursor:pointer}
+.card-open:focus-visible{outline:2px solid #7bdfff;outline-offset:2px;border-radius:3px}
+.glossary .card p a.plain,.glossary .card li a.plain{text-decoration:underline;text-decoration-color:rgba(159,212,255,.5);text-underline-offset:2px}
+/* skip link and visible keyboard focus everywhere */
+.skip-link{position:absolute;left:-9999px;top:8px;z-index:1000;background:#0b1220;color:#fff;padding:8px 12px;border-radius:6px;border:2px solid #7bdfff}
+.skip-link:focus{left:8px}
+a:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:2px solid #7bdfff;outline-offset:2px}
+main:focus{outline:none}
+
+.splash-wrap{position:relative;display:flow-root}
+.video-toggle{position:absolute;bottom:2px;right:4px;z-index:3;background:rgba(6,12,20,.78);color:#e6eef8;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:4px 10px;font-size:.8rem;cursor:pointer}
+.video-toggle:hover{background:rgba(6,12,20,.95)}
