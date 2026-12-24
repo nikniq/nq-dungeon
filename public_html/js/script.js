@@ -7325,6 +7325,16 @@ function drawMinimap(g) {
 }
 
 // ---------- lighting, particles, vignette ----------
+// The light each dungeon feature sheds: colour, reach in tiles, strength, pulse speed and how often a mote rises.
+const FEATURE_GLOW = {
+  [TILE.SPRING]: { rgb: '123,223,255', r: 2.4, a: 0.75, k: 0.44, beat: 700, mote: 0.05 },
+  [TILE.ALTAR]:  { rgb: '177,140,255', r: 2.6, a: 0.7, k: 0.48, beat: 900, mote: 0.06 },
+  [TILE.WELL]:   { rgb: '110,200,255', r: 2.0, a: 0.6, k: 0.31, beat: 1100, mote: 0.02 },
+  [TILE.TRIAL]:  { rgb: '255,140,90', r: 2.4, a: 0.65, k: 0.4, beat: 500, mote: 0.04 },
+  [TILE.TOTEM]:  { rgb: '122,211,107', r: 2.0, a: 0.55, k: 0.35, beat: 260, mote: 0.05 },
+  [TILE.CHEST]:  { rgb: '255,200,100', r: 1.4, a: 0.5, k: 0.22, beat: 1300, mote: 0 },
+  [TILE.CAPTIVE]: { rgb: '255,180,140', r: 1.4, a: 0.45, k: 0.13, beat: 1500, mote: 0 },
+};
 const lightCanvas = document.createElement('canvas');
 lightCanvas.width = canvas.width; lightCanvas.height = canvas.height;
 const lctx = lightCanvas.getContext('2d');
@@ -7552,8 +7562,27 @@ function drawScene(now) {
       }
     }
     for (const m of monsters) if (m.boss && isVisible(m.x, m.y)) lights.push({ x: m.x * T - cam.x + T / 2, y: m.y * T - cam.y + T / 2, r: T * (m.giant ? 4 : 3), a: 0.6, glow: `rgba(255,60,60,${0.14 + 0.06 * Math.sin(now / 200)})` });
+    // places of power give off a light of their own, breathing slowly, with motes rising off them
+    for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) {
+      const G = FEATURE_GLOW[getTile(c, r)];
+      if (!G || !visible.has(key(c, r))) continue;
+      const br = 1 + 0.1 * Math.sin(now / G.beat + c * 1.7 + r);
+      lights.push({ x: c * T - cam.x + T / 2, y: r * T - cam.y + T / 2, r: T * G.r * br, a: G.a, glow: `rgba(${G.rgb},${G.k * br})`, gr: T * G.r * 0.85 * br });
+      if (G.mote && Math.random() < G.mote) burst(c, r, `rgb(${G.rgb})`, 1, 10, { gravity: -35, life: 1100, glow: true, spread: 18, size: 2 });
+    }
   }
-  for (const g of golds) if (inView(g) && isVisible(g.x, g.y)) drawSprite(ctx, 'gold', g.x, g.y);
+  for (const g of golds) {
+    if (!inView(g) || !isVisible(g.x, g.y)) continue;
+    drawSprite(ctx, 'gold', g.x, g.y);
+    // a glint that runs over each pile now and then, at its own moment
+    const ph = ((now / 1800 + noise(g.x, g.y, 41) * 7) % 1);
+    if (ph < 0.12) {
+      const k = Math.sin(ph / 0.12 * Math.PI), gx = g.x * T - cam.x + T * 0.58, gy = g.y * T - cam.y + T * 0.5, len = 2 + 5 * k;
+      ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = `rgba(255,240,180,${0.9 * k})`;
+      ctx.fillRect(Math.round(gx - len), Math.round(gy), Math.round(len * 2 + 1), 1); ctx.fillRect(Math.round(gx), Math.round(gy - len), 1, Math.round(len * 2 + 1));
+      ctx.restore();
+    }
+  }
   for (const p of potions) {
     if (!inView(p) || !isVisible(p.x, p.y)) continue;
     lights.push({ x: p.x * T - cam.x + T / 2, y: p.y * T - cam.y + T / 2, r: T * 1.3, a: 0.7, glow: 'rgba(123,223,255,0.18)' });
