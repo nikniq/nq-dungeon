@@ -748,6 +748,7 @@ const sfx = (() => {
     crit: () => { tone(vary(320, 0.04), 0.12, 'square', 0.08, -220); tone(70, 0.22, 'sawtooth', 0.08, -30); tone(1400, 0.07, 'triangle', 0.04, -600, 0.02); },
     kill: () => { tone(vary(420), 0.08, 'square', 0.05, -260); tone(vary(160), 0.18, 'triangle', 0.06, -90, 0.05); },
     hurt: () => tone(vary(120), 0.2, 'sawtooth', 0.07, -70),
+    heart: () => { tone(58, 0.12, 'sine', 0.12, -12); tone(52, 0.14, 'sine', 0.09, -10, 0.17); },
     gold: () => {   // pickups close together climb the scale
       const now = performance.now(); goldRun = now - goldAt < 1500 ? Math.min(goldRun + 1, 7) : 0; goldAt = now;
       const up = Math.pow(2, [0, 2, 4, 5, 7, 9, 11, 12][goldRun] / 12);
@@ -5800,7 +5801,9 @@ function floatText(x, y, text, color, big = false) {
 }
 // A beat of stillness when a blow really lands: the world holds for a few frames.
 let hitStop = 0;
-let levelBanner = null;   // the 'Level N' card that rises over the hero
+let levelBanner = null;
+let sceneCard = null;      // a fade from black and the place's name, after stairs, doors and travel
+let heartAt = 0;   // the 'Level N' card that rises over the hero
 const hudFx = { hp: null, ghost: null, ghostAt: 0, gold: null, goldAt: 0, healAt: 0, goldPos: null };
 const coins = [];         // gold flying from the hero up to the purse in the HUD
 function freeze(ms) { hitStop = Math.max(hitStop, performance.now() + ms); }
@@ -7089,6 +7092,7 @@ let hudExtra = 0;   // how much taller the HUD box is than usual (full screen)
 function drawHud(g, now) {
   const where = scene === 'house' ? interiorName() : scene === 'dungeon' && dungeonDef && dungeonDef.delve ? `${dungeonDef.name[0].toUpperCase() + dungeonDef.name.slice(1)} ${floor}/5 · Daily` : inTown() ? `${townContaining(player.x, player.y)?.name ?? 'The wilds'}, ${REALMS[realmOfTile(player.x, player.y)].short} · day ${dayNumber()}, ${dayPhase()}` : `${dungeonDef ? dungeonDef.name : 'Dungeon'} ${floorText()}${dungeonDef ? ` · Lv ${recLevel(dungeonDef)}+` : ''}${floorMod ? ` · ${FLOOR_MODS[floorMod].label}` : ''}${trial ? ` · ${TRIALS[trial.kind].label}: ${trial.turns} turns${trial.need ? `, ${trial.kills}/${trial.need} slain` : ''}` : ''}`;
   const compact = canvas.width < 560;
+  if (sceneCard && sceneCard.text === null) sceneCard.text = where.split(' · ')[0];
   const text = compact
     ? `HP ${player.hp}/${player.maxHp}  ATK ${player.atk + weaponAtk()}  DEF ${armorDef()}  Lv ${player.level}  ${player.gold}g`
     : `${where}${hudExtras()}   HP ${player.hp}/${player.maxHp}   ATK ${player.atk + weaponAtk()}   DEF ${armorDef()}   Lv ${player.level}   Gold ${player.gold}`;
@@ -7611,6 +7615,10 @@ function drawScene(now) {
       lights.push({ x: (m.rx ?? m.x) * T - cam.x + T / 2, y: (m.ry ?? m.y) * T - cam.y + T / 2, r: T * 1.6, a: 0.5, glow: 'rgba(255,255,255,0.06)' });
     }
     const lx = (m.rx ?? m.x) + ldx / T, ly = (m.ry ?? m.y) + ldy / T - bob(m, m.awake) - hop(m);
+    if (m.awake && m.hp > 0 && !m.stunned && m.atk > 0 && cheb(m, player) <= 1) {   // it will strike next turn
+      ctx.strokeStyle = `rgba(255,80,80,${0.45 + 0.25 * Math.sin(now / 160)})`; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse((m.rx ?? m.x) * T - cam.x + T / 2, (m.ry ?? m.y) * T - cam.y + T - 4, T * 0.4, 6, 0, 0, Math.PI * 2); ctx.stroke();
+    }
     if (m.boss) {
       // two tiles tall, or three for a giant, standing on its own tile; it fades when the hero is behind it
       const tall = m.giant ? 3 : 2, rise = (tall - 1) / 2, top = (ly - (tall - 1)) * T - cam.y, wide = tall * T;
@@ -7787,6 +7795,24 @@ function drawScene(now) {
     vg.addColorStop(0, 'rgba(200,0,0,0)'); vg.addColorStop(1, `rgba(200,0,0,${a})`);
     ctx.fillStyle = vg; ctx.fillRect(0, 0, canvas.width, canvas.height);
   }
+  if (sceneCard) {
+    const age = now - sceneCard.at;
+    if (age > 2000) sceneCard = null;
+    else {
+      if (age < 380) { ctx.fillStyle = `rgba(4,6,12,${1 - age / 380})`; ctx.fillRect(0, 0, canvas.width, canvas.height); }
+      if (sceneCard.text && age > 150) {
+        const a = Math.min(1, (age - 150) / 250) * (age > 1600 ? 1 - (age - 1600) / 400 : 1);
+        ctx.save(); ctx.globalAlpha = a; ctx.font = 'bold 20px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        const y = canvas.height * 0.26 - (1 - Math.min(1, (age - 150) / 400)) * 8, w = ctx.measureText(sceneCard.text).width;
+        const lg = ctx.createLinearGradient(canvas.width / 2 - w, 0, canvas.width / 2 + w, 0);
+        lg.addColorStop(0, 'rgba(214,189,98,0)'); lg.addColorStop(0.5, 'rgba(214,189,98,0.8)'); lg.addColorStop(1, 'rgba(214,189,98,0)');
+        ctx.fillStyle = lg; ctx.fillRect(canvas.width / 2 - w, y + 16, w * 2, 1.5);
+        ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(6,10,18,0.85)'; ctx.strokeText(sceneCard.text, canvas.width / 2, y);
+        ctx.fillStyle = '#f3e7c0'; ctx.fillText(sceneCard.text, canvas.width / 2, y); ctx.restore();
+      }
+    }
+  }
+  if (player && player.hp > 0 && !gameOver && player.hp <= player.maxHp * 0.3 && now - heartAt > 1100 && monsters.some((m) => m.awake && m.hp > 0 && cheb(m, player) <= 6)) { heartAt = now; sfx.play('heart'); }
   if (levelBanner) {
     const age = now - levelBanner.at;
     if (age > 1800) levelBanner = null;
@@ -12664,7 +12690,7 @@ function afterSceneChange() {
   }
   music.setMood(currentMood());
   stopWalk(); hover.path = []; hover.sig = '';
-  bubble = null; closeShop(); clearInspect(); floats.length = 0; particles.length = 0; corpses.length = 0; coins.length = 0; levelBanner = null; hudFx.hp = hudFx.gold = null; shots.length = 0; mapOpen = false;
+  bubble = null; closeShop(); clearInspect(); floats.length = 0; particles.length = 0; corpses.length = 0; coins.length = 0; hudFx.hp = hudFx.gold = null; sceneCard = { at: performance.now(), text: null }; shots.length = 0; mapOpen = false;
   mp.players.clear(); mpKick();
   settle(player); for (const n of npcs) settle(n);
   placeHound();
