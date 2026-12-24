@@ -4,8 +4,10 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use App\Services\AdminMetrics;
+use App\Services\CacheMonitor;
 use App\Services\HealthChecks;
 use App\Services\LogReader;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -132,6 +134,19 @@ class AdminInsightsController extends Controller
         }
 
         return view('admin.health', ['checks' => $results, 'live' => $request->boolean('live')]);
+    }
+
+    public function cache(CacheMonitor $cache): View
+    {
+        return view('admin.cache', ['store' => $cache->store(), 'framework' => $cache->framework(), 'opcache' => $cache->opcache(), 'sessions' => $cache->sessions()]);
+    }
+
+    public function clearCache(Request $request, CacheMonitor $cache): RedirectResponse
+    {
+        $what = (string) $request->validate(['what' => ['required', 'in:app,expired,views,optimize,opcache']])['what'];
+        logger()->info('admin cleared cache', ['what' => $what, 'user' => $request->user()->id]);
+
+        return redirect()->route('admin.cache')->with('status', $cache->clear($what));
     }
 
     public function logs(Request $request, LogReader $reader): View

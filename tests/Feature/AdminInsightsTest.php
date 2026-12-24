@@ -31,7 +31,7 @@ class AdminInsightsTest extends TestCase
         DailyDelve::create(['character_id' => $player->character->id, 'day' => now()->toDateString(), 'score' => 10, 'floor' => 2, 'kills' => 3, 'gold' => 5, 'cleared' => false]);
         TownBuilding::create(['town' => '1,1', 'slot' => 0, 'type' => 'statue', 'level' => 1, 'built_by' => $admin->character->id, 'builder_name' => 'Boss', 'gold_spent' => 500]);
 
-        foreach (['sales' => 'Conversion funnel', 'marketing' => 'Campaign link builder', 'usage' => 'Active players per day', 'reports' => 'Day by day', 'health' => 'Database', 'logs' => 'Level'] as $page => $text) {
+        foreach (['sales' => 'Conversion funnel', 'marketing' => 'Campaign link builder', 'usage' => 'Active players per day', 'reports' => 'Day by day', 'health' => 'Database', 'cache' => 'Framework caches', 'logs' => 'Level'] as $page => $text) {
             $this->actingAs($admin)->get("/admin/{$page}")->assertOk()->assertSee($text);
             $this->actingAs($player)->get("/admin/{$page}")->assertForbidden();
         }
@@ -103,6 +103,22 @@ class AdminInsightsTest extends TestCase
         $this->actingAs($admin)->get('/admin/health?live=1')->assertOk()
             ->assertSee('The provided client secret is invalid')
             ->assertSee('Credentials accepted');
+    }
+
+    public function test_the_cache_page_counts_entries_and_clears_them(): void
+    {
+        config(['cache.default' => 'database']);
+        $admin = $this->admin();
+        \Illuminate\Support\Facades\Cache::put('fresh', 'x', 600);
+        \Illuminate\Support\Facades\DB::table('cache')->insert(['key' => 'old', 'value' => 'y', 'expiration' => time() - 60]);
+
+        $this->actingAs($admin)->get('/admin/cache')->assertOk()->assertSee('reads back what it writes')->assertSee('Expired, not yet removed');
+        $this->actingAs($admin)->post('/admin/cache/clear', ['what' => 'expired'])->assertRedirect('/admin/cache')->assertSessionHas('status', 'Removed 1 expired entry.');
+        $this->assertSame('x', \Illuminate\Support\Facades\Cache::get('fresh'));
+        $this->actingAs($admin)->post('/admin/cache/clear', ['what' => 'app'])->assertSessionHas('status', 'App cache flushed.');
+        $this->assertNull(\Illuminate\Support\Facades\Cache::get('fresh'));
+        $this->actingAs($admin)->post('/admin/cache/clear', ['what' => 'nope'])->assertSessionHasErrors('what');
+        $this->actingAs(User::factory()->create())->post('/admin/cache/clear', ['what' => 'app'])->assertForbidden();
     }
 
     public function test_the_log_reader_parses_filters_and_reads_only_the_tail(): void

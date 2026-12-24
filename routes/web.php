@@ -103,5 +103,7 @@ Route::middleware(['auth', 'admin'])->prefix('admin')->name('admin.')->group(fun
     Route::get('/reports', [AdminInsightsController::class, 'reports'])->name('reports');
     Route::get('/reports/export', [AdminInsightsController::class, 'export'])->name('reports.export');
     Route::get('/health', [AdminInsightsController::class, 'health'])->name('health');
+    Route::get('/cache', [AdminInsightsController::class, 'cache'])->name('cache');
+    Route::post('/cache/clear', [AdminInsightsController::class, 'clearCache'])->name('cache.clear');
     Route::get('/logs', [AdminInsightsController::class, 'logs'])->name('logs');
 });
