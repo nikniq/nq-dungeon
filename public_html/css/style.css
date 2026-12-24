@@ -426,8 +426,8 @@ body.landing{background:#0b1220 radial-gradient(ellipse 900px 520px at 70% -80px
 .itemlist li{display:flex;align-items:center;gap:4px}
 .itemlist li button{margin-left:auto}
 .sheet-open{margin-top:8px;width:100%;padding:6px 10px;border-radius:6px;background:#0b3142;border:1px solid #1e4a60;color:#ffd86b;cursor:pointer}
-.sheet{margin:auto;width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;border-radius:12px;border:1px solid #1e4a60;background:#071a24;color:#e6eef8}
-.sheet::backdrop{background:rgba(2,8,14,0.7)}
+dialog.sheet{margin:auto;width:min(720px,calc(100vw - 32px));max-height:calc(100vh - 32px);overflow:auto;padding:18px 20px;border-radius:12px;border:1px solid #1e4a60;background:#071a24;color:#e6eef8}
+dialog.sheet::backdrop{background:rgba(2,8,14,0.7)}
 .sheet-top{display:flex;justify-content:space-between;align-items:center}
 .sheet-top h2{margin:0;color:#ffd86b}
 .sheet-close{background:none;border:0;color:#a8c0d8;font-size:1.2rem;cursor:pointer;padding:4px 8px}
@@ -477,3 +477,8 @@ main:focus{outline:none}
 .splash-wrap{position:relative;display:flow-root}
 .video-toggle{position:absolute;bottom:2px;right:4px;z-index:3;background:rgba(6,12,20,.78);color:#e6eef8;border:1px solid rgba(255,255,255,.25);border-radius:6px;padding:4px 10px;font-size:.8rem;cursor:pointer}
 .video-toggle:hover{background:rgba(6,12,20,.95)}
+/* public hero profile: fit the page width on phones */
+.profile{max-width:960px;margin:0 auto;padding:0 12px;box-sizing:border-box}
+.profile-grid>.panel{min-width:0;box-sizing:border-box}
+.profile .sheet td{overflow-wrap:anywhere}
+@media (max-width:520px){.profile-head{flex-direction:column;align-items:center;text-align:center}.profile-head h2{font-size:1.3rem}.profile-head h2 .title{margin:6px 0 0}.profile-grid .panel{padding:14px}.profile .sheet th{white-space:normal}}
