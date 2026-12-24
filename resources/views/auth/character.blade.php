@@ -35,6 +35,19 @@
     @csrf
     <button type="submit">Start over</button>
   </form>
+  <h3>Your data</h3>
+  <p class="muted">What we keep is described in the <a href="{{ route('privacy') }}">privacy notice</a>.</p>
+  <p><a class="button" href="{{ route('account.export') }}">Download my data</a></p>
+  <details class="danger-zone">
+    <summary>Delete my account</summary>
+    <p>This deletes your account, your hero, your story posts and your Daily Delve scores. It cannot be undone. Monuments you built stay in the world with your hero's name on them.</p>
+    <form method="post" action="{{ route('account.destroy') }}" class="form">
+      @csrf @method('DELETE')
+      <label>Type <strong>{{ $character->name }}</strong> to confirm <input type="text" name="confirm" autocomplete="off" required></label>
+      @error('confirm')<p class="error">{{ $message }}</p>@enderror
+      <button type="submit" class="danger">Delete my account for good</button>
+    </form>
+  </details>
   <p class="muted"><a href="{{ route('game') }}">Back to the dungeon</a></p>
 </div>
 @endsection

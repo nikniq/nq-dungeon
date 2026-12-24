@@ -30,6 +30,7 @@ Route::get('/api/delve', [DelveController::class, 'today'])->name('delve.today')
 Route::get('/world/towns', fn () => view('glossary', ['kind' => 'towns']))->name('world.towns');
 Route::get('/world/characters', fn () => view('glossary', ['kind' => 'characters']))->name('world.characters');
 Route::get('/sitemap.xml', \App\Http\Controllers\SitemapController::class)->name('sitemap');
+Route::view('/privacy', 'privacy')->name('privacy');
 Route::redirect('/story', '/world/story', 301);
 Route::get('/world/story', [StoryController::class, 'index'])->name('world.story');
 Route::get('/world/items', fn () => view('items'))->name('world.items');
@@ -68,6 +69,8 @@ Route::middleware('auth')->group(function () {
     Route::post('/password', [AuthController::class, 'setPassword']);
     Route::get('/character', [CharacterController::class, 'edit'])->name('character.edit');
     Route::post('/character', [CharacterController::class, 'update'])->name('character.update');
+    Route::get('/account/export', [\App\Http\Controllers\AccountController::class, 'export'])->name('account.export');
+    Route::delete('/account', [\App\Http\Controllers\AccountController::class, 'destroy'])->name('account.destroy');
     Route::post('/character/abandon', [CharacterController::class, 'abandon'])->name('character.abandon');
     Route::get('/api/character', [CharacterController::class, 'show'])->name('character.show');
     Route::post('/api/character', [CharacterController::class, 'save'])->name('character.save');

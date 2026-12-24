@@ -459,3 +459,7 @@ body.landing{background:#0b1220 radial-gradient(ellipse 900px 520px at 70% -80px
 .error-page { text-align: center; padding: 48px 16px 64px; }
 .error-page .error-code { font-size: 64px; font-weight: 700; color: #334155; margin: 0; line-height: 1; }
 .error-page h2 { color: #f5c542; margin: 8px 0 12px; }
+
+/* account: the delete section stays folded until asked for */
+.danger-zone { margin: 18px 0; border: 1px solid rgba(255,107,107,0.35); border-radius: 8px; padding: 10px 14px; }
+.danger-zone summary { cursor: pointer; color: #ff8a8a; font-weight: 600; }
