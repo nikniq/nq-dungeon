@@ -297,6 +297,7 @@ body.landing{background:#0b1220 radial-gradient(ellipse 900px 520px at 70% -80px
 .splash a.primary.big:hover{transform:translateY(-1px);box-shadow:0 10px 30px rgba(95,225,122,.45);opacity:1}
 .splash a.secondary.big{padding:12px 22px;font-size:1.02rem}
 .splash .fine{margin:0 0 18px;line-height:1.5}
+.splash .proof{margin:0 0 6px;color:#f3e7c0}.splash .proof b{color:#ffd86b;font-size:1.15em}
 .facts{list-style:none;margin:0;padding:14px 0 0;display:flex;flex-wrap:wrap;gap:8px 22px;border-top:1px solid #16304a;color:#a8c0d8;font-size:.9rem}
 .facts b{display:block;color:#ffd86b;font-size:1.35rem;font-family:'Iowan Old Style','Palatino Linotype',Palatino,Georgia,serif;line-height:1.1}
 .splash-art{position:relative;display:block;margin:0 0 36px 28px}
@@ -482,3 +483,65 @@ main:focus{outline:none}
 .profile-grid>.panel{min-width:0;box-sizing:border-box}
 .profile .sheet td{overflow-wrap:anywhere}
 @media (max-width:520px){.profile-head{flex-direction:column;align-items:center;text-align:center}.profile-head h2{font-size:1.3rem}.profile-head h2 .title{margin:6px 0 0}.profile-grid .panel{padding:14px}.profile .sheet th{white-space:normal}}
+.story-nav{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;margin:0 0 28px}
+.story-nav a{display:block;border:1px solid #163447;border-radius:8px;overflow:hidden;background:#0b1a26;color:#cfe9ff;text-decoration:none;transition:transform .15s,border-color .15s}
+.story-nav a:hover,.story-nav a:focus-visible{transform:translateY(-2px);border-color:#ffd86b}
+.story-nav img{display:block;width:100%;height:auto;aspect-ratio:8/3;object-fit:cover;image-rendering:pixelated}
+.story-nav span{display:block;padding:6px 8px;font-size:.85rem}.story-nav b{color:#ffd86b;margin-right:4px}
+.story-part{scroll-margin-top:16px}
+.story-part .story-art{display:block;width:calc(100% + 40px);max-width:none;height:auto;margin:-18px -20px 14px;border-radius:10px 10px 0 0;image-rendering:pixelated}
+.story-part .cast{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:0 0 10px}
+.story-part .chip{font-size:.8rem;padding:2px 8px;border-radius:999px;background:#122a3a;border:1px solid #1f4a63;color:#e6f2ff}
+@media (prefers-reduced-motion:reduce){.story-nav a{transition:none}.story-nav a:hover{transform:none}}
+/* towns as flip cards: picture on the front, the story on the back */
+.glossary .card.flip{display:block;padding:0;background:none;border:0;perspective:1200px;min-height:330px}
+.glossary .card.flip .flip-inner{position:relative;width:100%;height:100%;min-height:330px;transition:transform .55s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d}
+.glossary .card.flip.flipped .flip-inner{transform:rotateY(180deg)}
+.glossary .flip-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;border:1px solid #12384a;border-radius:10px;background:#06202c;overflow:hidden;display:flex;flex-direction:column}
+.glossary .flip-face.front{cursor:pointer}
+.glossary .card.flip:hover .front{border-color:#ffd86b;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.glossary .flip-face.front canvas{width:100%;height:auto;aspect-ratio:32/17;border:0;border-radius:0;image-rendering:pixelated;flex:none}
+.glossary .front-cap{padding:10px 14px;display:flex;flex-direction:column;gap:4px;flex:1}
+.glossary .front-cap .flip-btn{margin-top:auto;align-self:flex-start}
+.glossary .flip-face.back{transform:rotateY(180deg);padding:12px 14px}
+.glossary .back-body{flex:1;overflow:auto;padding-right:4px}
+.glossary .back-actions{display:flex;gap:8px;padding-top:8px;border-top:1px solid #12384a;margin-top:6px}
+.glossary .flip-btn{background:#0b2d3d;color:#cfe9ff;border:1px solid #1f4a63;border-radius:6px;padding:5px 10px;cursor:pointer;font:inherit;font-size:.85rem}
+.glossary .flip-btn:focus-visible,.glossary .open-btn:focus-visible{outline:2px solid #7bdfff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.glossary .card.flip .flip-inner{transition:none}}
+/* items as flip cards */
+.icards{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px;margin:0 0 18px}
+.icard{perspective:1000px;min-height:270px}
+.icard-inner{position:relative;min-height:270px;height:100%;transition:transform .5s cubic-bezier(.2,.7,.2,1);transform-style:preserve-3d}
+.icard.flipped .icard-inner{transform:rotateY(180deg)}
+.icard-face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:#06202c;border:1px solid #12384a;border-radius:10px;overflow:hidden;display:flex;flex-direction:column}
+.icard .front{cursor:pointer;align-items:stretch}
+.icard.rare .icard-face{border-color:#1f6b86}
+.icard.legendary .icard-face{border-color:#a8862f;box-shadow:inset 0 0 0 1px rgba(255,216,107,.15)}
+.icard:hover .front{border-color:#ffd86b;box-shadow:0 6px 18px rgba(0,0,0,.4)}
+.icard-art{display:block;width:100%;height:auto;aspect-ratio:4/3;image-rendering:pixelated}
+.icard h4{margin:8px 12px 2px;font-size:1rem}.icard .star{color:#ffd86b}
+.icard-stat{margin:0 12px;color:#a8c0d8;font-size:.85rem}
+.icard .front .flip-btn{margin:auto 12px 10px;align-self:flex-start}
+.icard .back{transform:rotateY(180deg);padding:10px 12px}
+.icard .back h4{margin:0 0 6px}
+.icard .back-body{flex:1;overflow:auto;font-size:.88rem;line-height:1.45}.icard .back-body p{margin:0 0 6px}
+.icard .back-actions{display:flex;gap:6px;padding-top:8px;border-top:1px solid #12384a}
+.icard .flip-btn{background:#0b2d3d;color:#cfe9ff;border:1px solid #1f4a63;border-radius:6px;padding:4px 9px;cursor:pointer;font:inherit;font-size:.82rem}
+.icard button:focus-visible{outline:2px solid #7bdfff;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.icard-inner{transition:none}}
+/* the account dropdown in the header */
+.usermenu{position:relative;display:inline-block}
+.usermenu summary{list-style:none;cursor:pointer;display:inline-flex;align-items:center;gap:6px;padding:3px 8px 3px 3px;border-radius:999px;border:1px solid #1f4a63;background:#0b2d3d;color:#e6f2ff}
+.usermenu summary::-webkit-details-marker{display:none}
+.usermenu summary:hover,.usermenu[open] summary{border-color:#ffd86b}
+.usermenu summary:focus-visible{outline:2px solid #7bdfff;outline-offset:2px}
+.usermenu .avatar{width:24px;height:24px;border-radius:50%;display:inline-grid;place-items:center;background:linear-gradient(135deg,#ffd86b,#f0a020);color:#2a1800;font-weight:700;font-size:.8rem}
+.usermenu .who{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.usermenu .caret{font-size:.7rem;color:#a8c0d8;transition:transform .15s}.usermenu[open] .caret{transform:rotate(180deg)}
+.usermenu-panel{position:absolute;right:0;top:calc(100% + 6px);z-index:50;min-width:220px;background:#081a26;border:1px solid #1f4a63;border-radius:10px;padding:6px;box-shadow:0 12px 30px rgba(0,0,0,.5);display:flex;flex-direction:column;text-align:left}
+.usermenu-head{margin:0 0 4px;padding:6px 10px 8px;border-bottom:1px solid #163447;display:flex;flex-direction:column;gap:2px}
+.usermenu-panel a,.usermenu-panel button{display:block;width:100%;text-align:left;padding:7px 10px;border-radius:6px;color:#cfe9ff;text-decoration:none;background:none;border:0;font:inherit;cursor:pointer}
+.usermenu-panel a:hover,.usermenu-panel a:focus-visible,.usermenu-panel button:hover,.usermenu-panel button:focus-visible{background:#12324a;color:#fff;outline:none}
+.usermenu-panel form{margin:4px 0 0;padding-top:4px;border-top:1px solid #163447}
+.usermenu-panel button{color:#ff9b9b}

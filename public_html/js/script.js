@@ -5925,6 +5925,14 @@ function drawStone(g, c, r) {
   if (m < 0.1) { g.fillStyle = 'rgba(0,0,0,0.35)'; for (let k = 0; k < 7; k++) g.fillRect(X + 8 + k * 2, Y + 6 + k + (k % 2), 2, 1); }
   else if (m < 0.1 + th.moss) { g.fillStyle = 'rgba(96,150,80,0.32)'; g.fillRect(X + 3, Y + T - 9, 9, 4); g.fillRect(X + 6, Y + T - 12, 5, 3); }
   const plain = scene === 'dungeon' && getTile(c, r) === TILE.FLOOR;
+  if (scene === 'dungeon') {
+    // contact shadow: the wall above casts a soft band, side walls a thinner one, so rooms read as deep
+    const wallAt = (x, y) => getTile(x, y) === TILE.WALL;
+    if (wallAt(c, r - 1)) { const sg = g.createLinearGradient(0, Y, 0, Y + 12); sg.addColorStop(0, 'rgba(0,0,0,0.42)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sg; g.fillRect(X, Y, T, 12); }
+    if (wallAt(c - 1, r)) { const sg = g.createLinearGradient(X, 0, X + 7, 0); sg.addColorStop(0, 'rgba(0,0,0,0.3)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sg; g.fillRect(X, Y, 7, T); }
+    if (wallAt(c + 1, r)) { const sg = g.createLinearGradient(X + T, 0, X + T - 7, 0); sg.addColorStop(0, 'rgba(0,0,0,0.3)'); sg.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = sg; g.fillRect(X + T - 7, Y, 7, T); }
+    if (wallAt(c, r + 1)) { g.fillStyle = 'rgba(0,0,0,0.18)'; g.fillRect(X, Y + T - 3, T, 3); }
+  }
   if (th.puddles && plain && noise(c, r, 91) < 0.18) {
     g.fillStyle = 'rgba(56,130,220,0.42)'; g.beginPath(); g.ellipse(X + T / 2, Y + T / 2 + 1, 14, 11, 0, 0, Math.PI * 2); g.fill();
     g.strokeStyle = 'rgba(190,225,255,0.45)'; g.lineWidth = 1; g.beginPath(); g.ellipse(X + T / 2, Y + T / 2 + 1, 14, 11, 0, 0, Math.PI * 2); g.stroke();
@@ -12941,6 +12949,42 @@ function renderGlossary(kind) {
     el.addEventListener('click', (e) => { if (!e.target.closest('a')) el.open(); });   // the title is a real button, so keyboards reach it too
     return el;
   };
+  // A town as a flip card: a drawn front (its realm's sky, its own map icon, its landmark), the text on the back,
+  // and a button there that opens the full sheet. Flip with a click or Enter; the sheet opens only from the back.
+  const townArt = (t, I) => {
+    const W = 320, H = 170, c = document.createElement('canvas'); c.width = W; c.height = H;
+    const g = c.getContext('2d'), realm = t.realm || 'cantons', col = REALMS[realm].color, far = FAR_REALMS.includes(realm);
+    const sky = g.createLinearGradient(0, 0, 0, H); sky.addColorStop(0, '#0c1a2e'); sky.addColorStop(0.55, col); sky.addColorStop(1, '#1b2a1a');
+    g.fillStyle = sky; g.fillRect(0, 0, W, H); g.globalAlpha = 0.35; g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.globalAlpha = 1;
+    let seed = Math.abs(t.cx * 31 + t.cy * 17); const rnd = () => ((seed = (seed * 9301 + 49297) % 233280) / 233280);
+    g.fillStyle = 'rgba(255,255,255,0.8)'; for (let k = 0; k < 22; k++) g.fillRect(Math.floor(rnd() * W), Math.floor(rnd() * H * 0.45), 1, 1);
+    const hill = (fill, base, amp) => { g.fillStyle = fill; g.beginPath(); g.moveTo(0, H); for (let x = 0; x <= W; x += 6) g.lineTo(x, base - Math.abs(Math.sin(x / 70 + seed)) * amp); g.lineTo(W, H); g.fill(); };
+    hill('rgba(20,40,30,0.9)', H * 0.72, 22); hill(far ? '#3b3a2a' : '#25472c', H * 0.86, 10);
+    if (t.harbour) { g.fillStyle = '#1e4f8a'; g.fillRect(0, H - 22, W, 22); g.fillStyle = 'rgba(200,230,255,0.5)'; for (let x = 4; x < W; x += 18) g.fillRect(x, H - 14 + (x % 3), 8, 1); }
+    const gl = g.createRadialGradient(W / 2, H * 0.6, 4, W / 2, H * 0.6, 90); gl.addColorStop(0, 'rgba(255,220,140,0.35)'); gl.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gl; g.fillRect(0, 0, W, H);
+    try { drawSettlementIcon(g, W / 2, H * 0.6, 3.2, { size: t.size === 'grand' || t.size === 'castle' ? 'city' : t.size, realm, walled: t.walled, grand: t.size === 'grand', port: !!t.harbour, tier: townTier(t), color: col }); } catch (e) { /* the scene stands without it */ }
+    try { g.imageSmoothingEnabled = false; const img = sprite(I.landmark.sprite); g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(W - 58, 8, 50, 50); g.drawImage(img, W - 54, 12, 42, 42); } catch (e) { /* no landmark art */ }
+    const v = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.65); v.addColorStop(0, 'rgba(0,0,0,0)'); v.addColorStop(1, 'rgba(0,0,0,0.55)'); g.fillStyle = v; g.fillRect(0, 0, W, H);
+    return c;
+  };
+  const flipCard = (t, I, sub, tags, body, search, detail) => {
+    const el = document.createElement('div'); el.className = 'card flip'; el.dataset.search = search.toLowerCase(); el.id = slug(t.name);
+    const art = townArt(t, I);
+    el.innerHTML = `<div class="flip-inner"><div class="flip-face front"></div><div class="flip-face back"></div></div>`;
+    const front = el.querySelector('.front'), back = el.querySelector('.back');
+    front.appendChild(art);
+    front.insertAdjacentHTML('beforeend', `<div class="front-cap"><h4>${esc(t.name)}<small>${esc(sub)}</small></h4><p>${tags}</p><button type="button" class="flip-btn">Read more <span aria-hidden="true">↻</span></button></div>`);
+    back.innerHTML = `<h4>${esc(t.name)}<small>${esc(sub)}</small></h4><div class="back-body">${body}</div><div class="back-actions"><button type="button" class="primary open-btn">Full details →</button><button type="button" class="flip-btn secondary">Flip back</button></div>`;
+    const setFlip = (on) => { el.classList.toggle('flipped', on); front.inert = on; back.inert = !on; };
+    setFlip(false);
+    el.open = () => { setFlip(true); if (!window.showDetail) return; let more = null; try { more = detail(); } catch (e) { more = null; } const thumbArt = thumb([I.landmark.sprite]); window.showDetail({ title: t.name, sub, art: thumbArt, hash: el.id, ...(more || { html: body }) }); };
+    el.addEventListener('click', (e) => {
+      if (e.target.closest('a')) return;
+      if (e.target.closest('.open-btn')) { el.open(); return; }
+      if (e.target.closest('.flip-btn') || !el.classList.contains('flipped')) { setFlip(!el.classList.contains('flipped')); const f = (el.classList.contains('flipped') ? back : front).querySelector('button'); f?.focus({ preventScroll: true }); }
+    });
+    return el;
+  };
   // A town's figures, worked out from the same generator the game walks on.
   const compass = (dx, dy) => (Math.abs(dy) > Math.abs(dx) * 2 ? '' : dx > 0 ? 'east' : 'west').replace(/^/, Math.abs(dx) > Math.abs(dy) * 2 ? '' : dy > 0 ? 'south-' : 'north-').replace(/-$/, '') || 'here';
   const townDetail = (t, body) => {
@@ -12969,12 +13013,12 @@ function renderGlossary(kind) {
       const cards = list.sort((a, b) => a.name.localeCompare(b.name)).map((t) => {
         const I = townIdentity(t), N = t.notable, guards = townNpcs(t).filter((n) => n.type.guard), site = nearbySites(t.cx, t.cy, 1).filter((st) => !st.deep)[0];
         const tags = [`${TIER_WORDS[townTier(t)]}`, I.kind, t.walled ? 'walled' : null, t.capital || t.size === 'grand' ? 'capital' : null].filter(Boolean).map((x) => `<span class="tag">${esc(x)}</span>`).join('');
-        const body = `<p>${tags}</p><p>${esc(townLore(t))}</p><p>Known for ${esc(I.famous)}. ${esc(I.landmark.name[0].toUpperCase() + I.landmark.name.slice(1))} stands in the square.${I.trade.deal ? ' ' + esc(DEAL_TEXT[I.trade.deal]) + '.' : ''}${t.tradeShop && TRADE_SHOP[t.tradeShop] ? ' ' + esc(TRADE_SHOP[t.tradeShop].name) + ' by the square sells ' + esc(Object.entries(ITEMS.consumables).concat(Object.entries(ITEMS.weapons), Object.entries(ITEMS.armor)).filter(([, it]) => it.trade === t.tradeShop).map(([, it]) => it.name.toLowerCase()).join(', ')) + '.' : ''}</p>` +
+        const body = `<p>${esc(townLore(t))}</p><p>Known for ${esc(I.famous)}. ${esc(I.landmark.name[0].toUpperCase() + I.landmark.name.slice(1))} stands in the square.${I.trade.deal ? ' ' + esc(DEAL_TEXT[I.trade.deal]) + '.' : ''}${t.tradeShop && TRADE_SHOP[t.tradeShop] ? ' ' + esc(TRADE_SHOP[t.tradeShop].name) + ' by the square sells ' + esc(Object.entries(ITEMS.consumables).concat(Object.entries(ITEMS.weapons), Object.entries(ITEMS.armor)).filter(([, it]) => it.trade === t.tradeShop).map(([, it]) => it.name.toLowerCase()).join(', ')) + '.' : ''}</p>` +
           `<p><b>Leader:</b> ${esc(I.leader)}. <b>Notable:</b> <a class="plain" href="${ACCOUNT.charactersUrl}#${slug(N.name + ' of ' + t.name)}">${esc(N.name)}</a>, ${esc(N.role)}.</p>` +
           (() => { const folk = townNpcs(t).filter((n) => n.type.folk); const hm = t.harbour ? harbourmasterNpc(t) : null; return `<p><b>Townsfolk:</b> ${esc(folk.map((n) => n.type.name).join(', ') || 'none to speak of')}.${hm ? ` <b>Harbour:</b> ${esc(hm.name)}.` : ''}</p>`; })() +
           `<p><b>Watch:</b> ${esc(guards.map((g) => g.type.name).join(', ') || 'none')}.${site ? ` <b>Nearby:</b> ${esc(site.name)}, ${esc(site.floors)} floors.` : ''} <span class="muted small">Position ${t.cx}, ${t.cy}.</span></p>`;
         total++;
-        return card([I.landmark.sprite], t.name, `${REALMS[realm].short}`, body, `${t.name} ${REALMS[realm].name} ${I.kind} ${I.famous} ${I.trade.label} ${t.tradeShop || ''} ${I.landmark.name} ${I.leader} ${N.name} ${TIER_WORDS[townTier(t)]} ${townNpcs(t).filter((n) => n.type.folk).map((n) => n.type.name).join(' ')}`, () => townDetail(t, body));
+        return flipCard(t, I, `${REALMS[realm].short}`, tags, body, `${t.name} ${REALMS[realm].name} ${I.kind} ${I.famous} ${I.trade.label} ${t.tradeShop || ''} ${I.landmark.name} ${I.leader} ${N.name} ${TIER_WORDS[townTier(t)]} ${townNpcs(t).filter((n) => n.type.folk).map((n) => n.type.name).join(' ')}`, () => townDetail(t, body));
       });
       section(`${REALMS[realm].name} · ${REALMS[realm].gov}`, cards);
     }

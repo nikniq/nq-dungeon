@@ -1,7 +1,9 @@
 @extends('layouts.app')
 @section('title', 'Dungeon Affair — a free browser roguelike')
 @section('body-class', 'landing')
+@section('description', 'Dungeon Affair is a free turn-based roguelike in your browser: market towns, castles, ports and the open sea above, and under every town a dungeon that goes as deep as you dare. No download, no sign-up.')
 @section('head')
+  <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'VideoGame', 'name' => 'Dungeon Affair', 'url' => url('/'), 'image' => asset('images/home/og.png'), 'description' => 'A free turn-based browser roguelike with an open world of towns, castles and ports above endless dungeons.', 'genre' => ['Roguelike', 'RPG', 'Turn-based'], 'gamePlatform' => 'Web browser', 'applicationCategory' => 'Game', 'operatingSystem' => 'Any', 'playMode' => 'SinglePlayer', 'offers' => ['@type' => 'Offer', 'price' => '0', 'priceCurrency' => 'USD']], JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}</script>
   <meta property="og:title" content="Dungeon Affair — a free browser roguelike">
   <meta property="og:description" content="Towns, castles, ports and the open sea above; under every town a dungeon that only ends when you do. Turn-based, free, no download.">
   <meta property="og:image" content="{{ asset('images/home/og.png') }}">
@@ -24,6 +26,7 @@
         <a href="{{ route('character.edit') }}" class="secondary big">Your hero</a>
       @endguest
     </div>
+    @if ($heroCount >= 10)<p class="proof"><b>{{ number_format($heroCount) }}</b> heroes have already gone down. Join them.</p>@endif
     <p class="muted small fine">No download, no sign-up to play. Keyboard, mouse or touch. A hero saves your run so you can carry on from any device.</p>
     <ul class="facts">
       <li><b>3</b> classes</li>

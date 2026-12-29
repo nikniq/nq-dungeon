@@ -48,9 +48,20 @@
         <a href="{{ route('world.items') }}">Items</a>
         <a href="{{ route('world.towns') }}">World</a>
         @auth
-          <a href="{{ route('character.edit') }}" class="who" title="Your hero and profile">{{ auth()->user()->character?->name ?? auth()->user()->name }}</a>
-          @if (auth()->user()->is_admin)<a href="{{ route('admin.index') }}">Admin</a>@endif
-          <form method="post" action="{{ route('logout') }}" class="inline">@csrf<button type="submit">Log out</button></form>
+          <?php $me = auth()->user(); $hero = $me->character; ?>
+          <details class="usermenu">
+            <summary aria-label="Account menu for {{ $hero?->name ?? $me->name }}"><span class="avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($hero?->name ?? $me->name, 0, 1)) }}</span><span class="who">{{ $hero?->name ?? $me->name }}</span><span class="caret" aria-hidden="true">▾</span></summary>
+            <div class="usermenu-panel">
+              <p class="usermenu-head"><b>{{ $hero?->name ?? $me->name }}</b>@if ($hero)<span class="muted small">Level {{ $hero->level }}{{ $hero->title ? ' · '.$hero->title : '' }}</span>@endif</p>
+              <a href="{{ route('game') }}">Continue playing</a>
+              <a href="{{ route('character.edit') }}">Your hero and profile</a>
+              @if ($hero)<a href="{{ route('heroes.show', $hero) }}">Public hero page</a>@endif
+              <a href="{{ route('account.export') }}">Download my data</a>
+              <a href="{{ route('privacy') }}">Privacy</a>
+              @if ($me->is_admin)<a href="{{ route('admin.index') }}">Admin</a>@endif
+              <form method="post" action="{{ route('logout') }}">@csrf<button type="submit">Log out</button></form>
+            </div>
+          </details>
         @else
           <a href="{{ route('login') }}">Log in</a>
           <a href="{{ route('register') }}" class="primary">Create hero</a>
@@ -68,5 +79,12 @@
     </footer>
   </div>
   @yield('scripts')
+<script>
+  // the account menu closes on Escape or a click anywhere else
+  (() => { const m = document.querySelector('.usermenu'); if (!m) return;
+    document.addEventListener('click', (e) => { if (m.open && !m.contains(e.target)) m.open = false; });
+    document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && m.open) { m.open = false; m.querySelector('summary').focus(); } });
+  })();
+</script>
 </body>
 </html>

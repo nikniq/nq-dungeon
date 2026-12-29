@@ -38,7 +38,7 @@
         return ['title' => $it['name'], 'sub' => 'consumable', 'stats' => $stats, 'notes' => $notes, 'links' => $links, 'hash' => 'item-'.$id];
     };
   @endphp
-  <p class="muted small pick-hint">Click any weapon, armour, consumable or relic for its figures.</p>
+  <p class="muted small pick-hint">Click a card to turn it over, then Details for its full figures.</p>
   <section class="catalog">
     <h3>How things are found</h3>
     <ul class="notes">
@@ -46,21 +46,14 @@
     </ul>
 
     <h3>Weapons</h3>
-    <table class="items">
-      <thead><tr><th>Weapon</th><th>Attack</th><th>Price</th><th>Style</th><th>Where</th></tr></thead>
-      <tbody>
+    <div class="icards">
       @foreach ($w as $id => $it)
         @php $leg = $n['legendary'][$id] ?? null; $style = $leg['style'] ?? $id; $t = $n['traits'][$style] ?? null; @endphp
-        <tr class="pick {{ $leg ? 'legendary' : '' }}" id="weapon-{{ $id }}" tabindex="0" role="button" data-detail="{{ json_encode($gear('weapon', $id, $it, $w)) }}">
-          <td><strong>{{ $it['name'] }}</strong>{{ $leg ? ' ★' : '' }}</td>
-          <td>+{{ $it['atk'] }}</td>
-          <td>{{ $it['price'] }} g</td>
-          <td>@if ($t)<em>{{ $t[0] }}</em>: {{ $t[1] }}@endif</td>
-          <td>{{ $leg ? 'Legendary: dropped by '.$leg['from'] : $shop($it) }}</td>
-        </tr>
+        @include('partials.item-card', ['hash' => 'weapon-'.$id, 'icon' => $id, 'name' => $it['name'], 'rarity' => $leg ? 'legendary' : ($it['floor'] >= 4 ? 'rare' : 'common'),
+          'stat' => '+'.$it['atk'].' attack · '.($leg ? 'never sold' : $it['price'].' gold'), 'detail' => $gear('weapon', $id, $it, $w),
+          'lines' => array_filter([$t ? '<b>'.e(ucfirst($t[0])).'.</b> '.e($t[1]) : null, '<b>Where:</b> '.e($leg ? 'legendary, dropped by '.$leg['from'] : $shop($it)).'.'])])
       @endforeach
-      </tbody>
-    </table>
+    </div>
 
     <h3>Magic affixes</h3>
     <p class="muted small">Weapons and armour dropped underground may carry an affix and a tier (I to III, each tier a point more). They are never sold.</p>
@@ -76,36 +69,33 @@
     </table>
 
     <h3>Armour</h3>
-    <table class="items">
-      <thead><tr><th>Armour</th><th>Defence</th><th>Price</th><th>Where</th></tr></thead>
-      <tbody>
+    <div class="icards">
       @foreach ($a as $id => $it)
         @php $leg = $n['legendary'][$id] ?? null; @endphp
-        <tr class="pick {{ $leg ? 'legendary' : '' }}" id="armour-{{ $id }}" tabindex="0" role="button" data-detail="{{ json_encode($gear('armour', $id, $it, $a)) }}"><td><strong>{{ $it['name'] }}</strong>{{ $leg ? ' ★' : '' }}</td><td>+{{ $it['def'] }}</td><td>{{ $it['price'] }} g</td><td>{{ $leg ? 'Legendary: dropped by '.$leg['from'] : $shop($it) }}</td></tr>
+        @include('partials.item-card', ['hash' => 'armour-'.$id, 'icon' => $id, 'name' => $it['name'], 'rarity' => $leg ? 'legendary' : ($it['floor'] >= 4 ? 'rare' : 'common'),
+          'stat' => '+'.$it['def'].' defence · '.($leg ? 'never sold' : $it['price'].' gold'), 'detail' => $gear('armour', $id, $it, $a),
+          'lines' => array_filter([isset($it['desc']) ? e(ucfirst($it['desc'])).'.' : null, '<b>Where:</b> '.e($leg ? 'legendary, dropped by '.$leg['from'] : $shop($it)).'.', 'Counts only once it is worn.'])])
       @endforeach
-      </tbody>
-    </table>
+    </div>
 
     <h3>Consumables</h3>
-    <table class="items">
-      <thead><tr><th>Item</th><th>Effect</th><th>Price</th><th>Where</th></tr></thead>
-      <tbody>
+    <div class="icards">
       @foreach ($c as $id => $it)
-        <tr class="pick" id="item-{{ $id }}" tabindex="0" role="button" data-detail="{{ json_encode($use($id, $it)) }}"><td><strong>{{ $it['name'] }}</strong></td><td>{{ $n['consumables'][$id] ?? (isset($it['desc']) ? ucfirst($it['desc']).'.' : '') }}{{ !empty($it['heal']) ? ' Heals '.$it['heal'].' HP.' : '' }}</td><td>{{ $it['price'] }} g</td><td>{{ $shop($it) ?? 'caught, cooked or found; never stocked' }}</td></tr>
+        @include('partials.item-card', ['hash' => 'item-'.$id, 'icon' => $id, 'name' => $it['name'], 'rarity' => isset($it['trade']) ? 'rare' : 'common',
+          'stat' => trim((!empty($it['heal']) ? 'heals '.$it['heal'].' · ' : '').(!empty($it['mana']) ? '+'.$it['mana'].' mana · ' : '').$it['price'].' gold'), 'detail' => $use($id, $it),
+          'lines' => array_filter([e($n['consumables'][$id] ?? (isset($it['desc']) ? ucfirst($it['desc']).'.' : '')), '<b>Where:</b> '.e($shop($it) ?? 'caught, cooked or found; never stocked').'.'])])
       @endforeach
-      </tbody>
-    </table>
+    </div>
 
     <h3>Relics</h3>
     <p class="muted small">{{ count($r) }} relics, one of a kind each. Wear one at a time.</p>
-    <table class="items">
-      <thead><tr><th>Relic</th><th>Effect</th><th>Found</th></tr></thead>
-      <tbody>
+    <div class="icards">
       @foreach ($r as $id => $it)
-        <tr class="pick" id="relic-{{ $id }}" tabindex="0" role="button" data-detail="{{ json_encode(['title' => $it['name'], 'sub' => 'relic, one of a kind', 'stats' => [['Worn', 'one relic at a time'], ['Sold', 'never']], 'notes' => ['Effect: '.$it['desc'], 'Found: '.ucfirst($it['found']).'.'], 'links' => [['The story it belongs to', route('world.story')]], 'hash' => 'relic-'.$id]) }}"><td><strong>{{ $it['name'] }}</strong></td><td>{{ $it['desc'] }}</td><td>{{ ucfirst($it['found']) }}</td></tr>
+        @include('partials.item-card', ['hash' => 'relic-'.$id, 'icon' => $id, 'name' => $it['name'], 'rarity' => 'legendary', 'stat' => 'relic · one of a kind',
+          'detail' => ['title' => $it['name'], 'sub' => 'relic, one of a kind', 'stats' => [['Worn', 'one relic at a time'], ['Sold', 'never']], 'notes' => ['Effect: '.$it['desc'], 'Found: '.ucfirst($it['found']).'.'], 'links' => [['The story it belongs to', route('world.story')]], 'hash' => 'relic-'.$id],
+          'lines' => ['<b>Effect:</b> '.e($it['desc']), '<b>Found:</b> '.e(ucfirst($it['found'])).'.']])
       @endforeach
-      </tbody>
-    </table>
+    </div>
 
     <h3>Other things a hero can acquire</h3>
     <table class="items">
@@ -120,14 +110,32 @@
   @include('partials.detail')
 @endsection
 @section('scripts')
+<script src="{{ asset('js/item-icons.js') }}?v={{ filemtime(public_path('js/item-icons.js')) }}"></script>
 <script>
   (() => {
-    const open = (tr) => { try { window.showDetail(JSON.parse(tr.dataset.detail)); } catch (e) { /* the table still says it */ } };
-    for (const tr of document.querySelectorAll('tr.pick')) {
-      tr.addEventListener('click', () => open(tr));
-      tr.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(tr); } });
+    const open = (el) => { try { window.showDetail(JSON.parse(el.dataset.detail)); } catch (e) { /* the card still says it */ } };
+    // paint each front: a glow in the rarity's colour behind the item's own pixel icon
+    const glow = { common: '120,170,220', rare: '123,223,255', legendary: '255,216,107' };
+    for (const c of document.querySelectorAll('canvas.icard-art')) {
+      const g = c.getContext('2d'), W = c.width, H = c.height, rar = c.closest('.icard').classList.contains('legendary') ? 'legendary' : c.closest('.icard').classList.contains('rare') ? 'rare' : 'common';
+      const bg = g.createRadialGradient(W / 2, H / 2, 4, W / 2, H / 2, W * 0.6); bg.addColorStop(0, `rgba(${glow[rar]},0.45)`); bg.addColorStop(1, 'rgba(6,16,26,1)');
+      g.fillStyle = bg; g.fillRect(0, 0, W, H);
+      g.strokeStyle = `rgba(${glow[rar]},0.18)`; for (let k = 0; k < 8; k++) { const a = k * Math.PI / 4; g.beginPath(); g.moveTo(W / 2, H / 2); g.lineTo(W / 2 + Math.cos(a) * W, H / 2 + Math.sin(a) * W); g.stroke(); }
+      g.fillStyle = 'rgba(0,0,0,0.4)'; g.beginPath(); g.ellipse(W / 2, H / 2 + 42, 30, 6, 0, 0, Math.PI * 2); g.fill();
+      if (window.drawItemIcon) window.drawItemIcon(g, c.dataset.icon, W / 2 - 36, H / 2 - 40, 72);
     }
-    const at = location.hash && document.getElementById(location.hash.slice(1)); if (at && at.dataset.detail) { at.scrollIntoView({ block: 'center' }); open(at); }
+    for (const card of document.querySelectorAll('.icard')) {
+      const front = card.querySelector('.front'), back = card.querySelector('.back');
+      const set = (on) => { card.classList.toggle('flipped', on); front.inert = on; back.inert = !on; };
+      set(false);
+      card.addEventListener('click', (e) => {
+        if (e.target.closest('a')) return;
+        if (e.target.closest('.open-btn')) { open(card); return; }
+        if (e.target.closest('.flip-btn') || !card.classList.contains('flipped')) { set(!card.classList.contains('flipped')); (card.classList.contains('flipped') ? back : front).querySelector('button')?.focus({ preventScroll: true }); }
+      });
+    }
+    const at = location.hash && document.getElementById(location.hash.slice(1));
+    if (at && at.dataset.detail) { at.scrollIntoView({ block: 'center' }); if (at.classList.contains('icard')) { at.classList.add('flipped'); at.querySelector('.front').inert = true; at.querySelector('.back').inert = false; } open(at); }
   })();
 </script>
 @endsection
