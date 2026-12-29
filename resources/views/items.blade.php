@@ -131,7 +131,7 @@
       card.addEventListener('click', (e) => {
         if (e.target.closest('a')) return;
         if (e.target.closest('.open-btn')) { open(card); return; }
-        if (e.target.closest('.flip-btn') || !card.classList.contains('flipped')) { set(!card.classList.contains('flipped')); (card.classList.contains('flipped') ? back : front).querySelector('button')?.focus({ preventScroll: true }); }
+        { set(!card.classList.contains('flipped')); (card.classList.contains('flipped') ? back : front).querySelector('button')?.focus({ preventScroll: true }); }
       });
     }
     const at = location.hash && document.getElementById(location.hash.slice(1));

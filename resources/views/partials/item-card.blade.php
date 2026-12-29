@@ -12,7 +12,7 @@
       <div class="back-body">
         @foreach ($lines as $line)<p>{!! $line !!}</p>@endforeach
       </div>
-      <div class="back-actions"><button type="button" class="primary open-btn">Details →</button><button type="button" class="flip-btn secondary">Back</button></div>
+      <div class="back-actions"><button type="button" class="primary open-btn">Details →</button></div>
     </div>
   </div>
 </div>

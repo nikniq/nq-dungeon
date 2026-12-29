@@ -6290,14 +6290,29 @@ function drawGrass(g, c, r, forest = false) {
   }
   if (forest && noise(c, r, 45) < 0.12) { g.fillStyle = '#4a8a44'; for (let k = 0; k < 4; k++) { g.fillRect(X + 6 + k * 5, Y + 24 - k * 2, 1, 4 + k); } }   // ferns
 }
+// open water deepens with distance from land, up to WATER_DEPTH_MAX tiles; cached for one background render
+const WATER_DEPTH_MAX = 4, WATER_RAMP = Array.from({ length: 12 }, (_, i) => { const t = i / 11, m = (a, b) => Math.round(a + (b - a) * t); return `rgb(${m(59, 23)},${m(130, 50)},${m(246, 128)})`; }), DITHER2 = [0.1, 0.6, 0.85, 0.35];
+let waterDepthCache = new Map();
+function waterDepth(c, r) {
+  const k = c + ',' + r; let d = waterDepthCache.get(k);
+  if (d !== undefined) return d;
+  if (groundAt(c, r) !== GROUND.WATER) d = 0;
+  else { d = WATER_DEPTH_MAX; for (let dy = -WATER_DEPTH_MAX; dy <= WATER_DEPTH_MAX; dy++) for (let dx = -WATER_DEPTH_MAX; dx <= WATER_DEPTH_MAX; dx++) { const m = Math.max(Math.abs(dx), Math.abs(dy)); if (m < d && groundAt(c + dx, r + dy) !== GROUND.WATER) d = m; } }
+  if (waterDepthCache.size > 20000) waterDepthCache.clear();
+  waterDepthCache.set(k, d); return d;
+}
 function drawWater(g, c, r) {
   const X = c * T - off.x, Y = r * T - off.y, n = noise(c, r, 21);
-  // shallows hug the shore, then a middle band, then deep water with soft variation
-  let near = false, mid = false;
-  for (let dy = -1; dy <= 1 && !near; dy++) for (let dx = -1; dx <= 1; dx++) if (groundAt(c + dx, r + dy) !== GROUND.WATER) { near = true; break; }
-  if (!near) for (let dy = -2; dy <= 2 && !mid; dy++) for (let dx = -2; dx <= 2; dx++) if ((Math.abs(dx) === 2 || Math.abs(dy) === 2) && groundAt(c + dx, r + dy) !== GROUND.WATER) { mid = true; break; }
-  g.fillStyle = near ? '#2563eb' : mid ? '#1d4ed8' : (valueNoise(c, r, 71, 5) < 0.5 ? '#1e40af' : '#1c3a96');
-  g.fillRect(X, Y, T, T);
+  // depth grows smoothly away from the shore: each tile is painted in 8px blocks whose depth is blended from
+  // the four corners, then stepped through a ramp with a 2x2 dither, so open water has no tile seams
+  const dc = (x, y) => (waterDepth(x, y) + waterDepth(x - 1, y) + waterDepth(x, y - 1) + waterDepth(x - 1, y - 1)) / 4;
+  const d00 = dc(c, r), d10 = dc(c + 1, r), d01 = dc(c, r + 1), d11 = dc(c + 1, r + 1), B = T / 4;
+  for (let by = 0; by < 4; by++) for (let bx = 0; bx < 4; bx++) {
+    const u = (bx + 0.5) / 4, v = (by + 0.5) / 4;
+    const d = (d00 * (1 - u) + d10 * u) * (1 - v) + (d01 * (1 - u) + d11 * u) * v;
+    const k = Math.min(WATER_RAMP.length - 1, Math.max(0, Math.floor(d / WATER_DEPTH_MAX * (WATER_RAMP.length - 1) + DITHER2[(by & 1) * 2 + (bx & 1)])));
+    g.fillStyle = WATER_RAMP[k]; g.fillRect(X + bx * B, Y + by * B, B, B);
+  }
   g.fillStyle = 'rgba(96,165,250,0.6)';
   if (n < 0.3) g.fillRect(X + 6, Y + 10, 10, 2); else if (n < 0.55) g.fillRect(X + 16, Y + 22, 10, 2);
   // a shelf of sand under the shallows, scalloped, then foam along every edge that meets land
@@ -12974,14 +12989,14 @@ function renderGlossary(kind) {
     const front = el.querySelector('.front'), back = el.querySelector('.back');
     front.appendChild(art);
     front.insertAdjacentHTML('beforeend', `<div class="front-cap"><h4>${esc(t.name)}<small>${esc(sub)}</small></h4><p>${tags}</p><button type="button" class="flip-btn">Read more <span aria-hidden="true">↻</span></button></div>`);
-    back.innerHTML = `<h4>${esc(t.name)}<small>${esc(sub)}</small></h4><div class="back-body">${body}</div><div class="back-actions"><button type="button" class="primary open-btn">Full details →</button><button type="button" class="flip-btn secondary">Flip back</button></div>`;
+    back.innerHTML = `<h4>${esc(t.name)}<small>${esc(sub)}</small></h4><div class="back-body">${body}</div><div class="back-actions"><button type="button" class="primary open-btn">Full details →</button></div>`;
     const setFlip = (on) => { el.classList.toggle('flipped', on); front.inert = on; back.inert = !on; };
     setFlip(false);
     el.open = () => { setFlip(true); if (!window.showDetail) return; let more = null; try { more = detail(); } catch (e) { more = null; } const thumbArt = thumb([I.landmark.sprite]); window.showDetail({ title: t.name, sub, art: thumbArt, hash: el.id, ...(more || { html: body }) }); };
     el.addEventListener('click', (e) => {
       if (e.target.closest('a')) return;
       if (e.target.closest('.open-btn')) { el.open(); return; }
-      if (e.target.closest('.flip-btn') || !el.classList.contains('flipped')) { setFlip(!el.classList.contains('flipped')); const f = (el.classList.contains('flipped') ? back : front).querySelector('button'); f?.focus({ preventScroll: true }); }
+      { setFlip(!el.classList.contains('flipped')); const f = (el.classList.contains('flipped') ? back : front).querySelector('button'); f?.focus({ preventScroll: true }); }
     });
     return el;
   };
