@@ -7953,7 +7953,9 @@ function drawScene(now) {
     ctx.fillStyle = '#ffd1d1'; ctx.fillText(msg, canvas.width / 2, my);
     ctx.textAlign = 'start'; ctx.textBaseline = 'alphabetic';
   }
-  if (toast && !perkChoices && !questsOpen && !mapOpen) {
+  // a tip waits for the arrival card to fade rather than printing over the place's name, and keeps its full time
+  if (toast && sceneCard && sceneCard.text) toast.until = Math.max(toast.until, now + 7000);
+  else if (toast && !perkChoices && !questsOpen && !mapOpen) {
     if (now > toast.until) toast = null;
     else {
       ctx.font = '13px sans-serif'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
@@ -8759,8 +8761,15 @@ function exploreTick() {
   if (sight && !explore.stairs) { stopExplore(`you find ${sight}`); return; }
   let step = exploreScan(), overPotions = false;
   if (!step) { step = exploreScan(true); overPotions = true; }
+  // The only way on runs past a sleeper seen earlier and now out of sight: walk toward it rather than stand
+  // still. As soon as it is in view exploreNews stops the walk with "X sleeps ahead", where the player can
+  // see it and choose to fight or sneak by. (Before, Z refused here for ever without saying where it was.)
+  if (!step && !exploreScan(true, 'hazard')) {
+    const past = exploreScan(true, 'sleeper') || exploreScan(true, 'all');   // 'all' too: one the player chose to go round may be the only way left
+    if (past && !past.arrived && past.via && past.via.some((m) => !isVisible(m.x, m.y))) step = past;
+  }
   if (!step) {
-    const why = exploreScan(true, 'hazard') ? 'a trap or a pool of lava bars the only way on. Crossing it is your call' : exploreScan(true, 'all') ? 'a sleeper lies across the only way on' : explore.stairs ? 'the way to the stairs is blocked' : 'there is nothing more to find from here';
+    const why = exploreScan(true, 'hazard') ? 'a trap or a pool of lava bars the only way on. Crossing it is your call' : (() => { const r = exploreScan(true, 'all'); if (!r) return null; const m = (r.via || [])[r.via.length - 1]; if (!m) return 'a sleeper lies across the only way on'; const dx = m.x - player.x, dy = m.y - player.y; return `${foeName(m)} sleeps across the only way on, ${Math.max(Math.abs(dx), Math.abs(dy))} tiles ${compassWord(dx, dy).toLowerCase()}. Wake it or sneak past it`; })() || explore.stairs ? 'the way to the stairs is blocked' : 'there is nothing more to find from here';
     stopExplore(why); return;
   }
   if (step.arrived) { stopExplore(explore.stairs ? 'the stairs are beside you' : 'there is nothing more to find from here'); return; }
@@ -13000,6 +13009,35 @@ function renderGlossary(kind) {
     });
     return el;
   };
+  // People as flip cards too: a portrait on the front, who they are on the back, Full details for their figures.
+  const portrait = (spr, tint) => {
+    const W = 320, H = 170, c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
+    const bg = g.createRadialGradient(W / 2, H * 0.62, 6, W / 2, H * 0.62, W * 0.62); bg.addColorStop(0, tint); bg.addColorStop(1, '#050d16');
+    g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    g.strokeStyle = 'rgba(255,255,255,0.05)'; for (let k = 0; k < 10; k++) { const a = Math.PI + k * Math.PI / 9; g.beginPath(); g.moveTo(W / 2, H); g.lineTo(W / 2 + Math.cos(a) * W, H + Math.sin(a) * W); g.stroke(); }
+    g.fillStyle = 'rgba(0,0,0,0.45)'; g.beginPath(); g.ellipse(W / 2, H - 22, 46, 8, 0, 0, Math.PI * 2); g.fill();
+    try { g.imageSmoothingEnabled = false; const img = sprite(spr), sc = Math.max(1, Math.floor(130 / img.width)), sz = img.width * sc; g.drawImage(img, Math.round(W / 2 - sz / 2), H - 22 - sz + sc * 2, sz, sz); } catch (e) { /* no portrait */ }
+    return c;
+  };
+  const charCard = (spr, title, sub, body, search, info = {}) => {
+    const tint = info.realm && REALMS[info.realm] ? REALMS[info.realm].color : info.foe ? '#5a1a2a' : '#3b2a6b';
+    const mt = MONSTER_TYPES.find((m) => m.sprite === String(spr).split(':')[0]);
+    const stats = [['Role', sub], ...(info.where ? [['Found', info.where]] : []), ...(info.town ? [['Town', info.town.name]] : []), ...(info.realm && REALMS[info.realm] ? [['Realm', `${REALMS[info.realm].name} (${REALMS[info.realm].gov})`]] : []),
+      ...(info.story ? [['Story', info.story]] : []), ...(info.lines ? [['Things they say', String(info.lines)]] : []),
+      ...(info.foe && mt ? [['Kind', `${mt.name} (bosses come far stronger)`], [`${mt.name} HP`, String(mt.hp)], [`${mt.name} attack`, String(mt.atk)], [`${mt.name} XP`, String(mt.xp)], [`${mt.name}s from`, mt.minFloor ? `floor ${mt.minFloor}` : 'anywhere']] : [])];
+    const el = document.createElement('div'); el.className = 'card flip person'; el.dataset.search = search.toLowerCase(); el.id = slug(title);
+    el.innerHTML = `<div class="flip-inner"><div class="flip-face front"></div><div class="flip-face back"></div></div>`;
+    const front = el.querySelector('.front'), back = el.querySelector('.back');
+    front.appendChild(portrait(spr, tint));
+    front.insertAdjacentHTML('beforeend', `<div class="front-cap"><h4>${esc(title)}</h4><p class="muted small">${esc(sub)}</p><span class="flip-btn" aria-hidden="true">Turn over ↻</span></div>`);
+    back.innerHTML = `<h4>${esc(title)}<small>${esc(sub)}</small></h4><div class="back-body">${body}</div><div class="back-actions"><button type="button" class="primary open-btn">Full details →</button></div>`;
+    const setFlip = (on) => { el.classList.toggle('flipped', on); front.inert = on; back.inert = !on; };
+    setFlip(false); front.tabIndex = 0; front.setAttribute('role', 'button'); front.setAttribute('aria-label', `${title}, ${sub}: turn over`);
+    el.open = () => { setFlip(true); if (window.showDetail) window.showDetail({ title, sub, art: thumb([spr]), hash: el.id, stats, html: body }); };
+    el.addEventListener('click', (e) => { if (e.target.closest('a')) return; if (e.target.closest('.open-btn')) { el.open(); return; } setFlip(!el.classList.contains('flipped')); });
+    front.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFlip(true); back.querySelector('button')?.focus({ preventScroll: true }); } });
+    return el;
+  };
   // A town's figures, worked out from the same generator the game walks on.
   const compass = (dx, dy) => (Math.abs(dy) > Math.abs(dx) * 2 ? '' : dx > 0 ? 'east' : 'west').replace(/^/, Math.abs(dx) > Math.abs(dy) * 2 ? '' : dy > 0 ? 'south-' : 'north-').replace(/-$/, '') || 'here';
   const townDetail = (t, body) => {
@@ -13072,7 +13110,7 @@ function renderGlossary(kind) {
       ['Hilde', 'householder', 'villager', "town homes", 'Make yourself at home, but mind the chest.'],
       ['The arena master', 'of the Grand Arena', 'guard', 'Castle Aurum, the Grand Arena', 'Waves of foes, gold for every wave, and no charge for being dragged out.'],
     ];
-    const cards = fixed.map(([name, role, spr, where, blurb]) => { total++; return card([spr], name, role, `<p><b>Found:</b> ${esc(where)}.</p><p>${esc(blurb)}</p>`, `${name} ${role} ${where} ${blurb}`); });
+    const cards = fixed.map(([name, role, spr, where, blurb]) => { total++; return charCard(spr, name, role, `<p><b>Found:</b> ${esc(where)}.</p><p>${esc(blurb)}</p>`, `${name} ${role} ${where} ${blurb}`, { where, foe: /keeper of the Shard|Warden|Maw/.test(name + role), story: /Shard|Deep|King Aldric|Prince Edric/.test(name + role + where) ? 'The Shattered Crown' : null }); });
     section('The story and the realms', cards);
     const later = [
       ...FAR_REALMS.map((r) => { const Q = REALM_QUESTS[r]; return [Q.ruler, `ruler of ${REALMS[r].name}`, Q.sprite, `${townAt(...REALMS[r].capital).name}, the Far Shore (Story 2)`, `Holds one of the three keys to the Thousand-Step Barrow and gives it for ${Q.title}.`]; }),
@@ -13085,16 +13123,16 @@ function renderGlossary(kind) {
       ...FORGE_ORDER.map((id) => { const L = LAIRS[id]; return [L.boss.name[0].toUpperCase() + L.boss.name.slice(1), `warden of ${L.piece}`, MONSTER_TYPES.find((m) => m.name === L.boss.type).sprite, L.title[0].toUpperCase() + L.title.slice(1), L.lore]; }),
       ...LAIR_IDS.map((id) => { const L = LAIRS[id], it = ITEMS.weapons[L.reward] || ITEMS.armor[L.reward]; return [L.boss.name[0].toUpperCase() + L.boss.name.slice(1), `super boss${it ? ', guards ' + it.name : ''}`, MONSTER_TYPES.find((m) => m.name === L.boss.type).sprite, L.title[0].toUpperCase() + L.title.slice(1), L.lore]; }),
     ];
-    section('The later stories, the lairs and the blade', later.map(([name, role, spr, where, blurb]) => { total++; return card([spr], name, role, `<p><b>Found:</b> ${esc(where)}.</p><p>${esc(blurb)}</p>`, `${name} ${role} ${where} ${blurb}`); }));
+    section('The later stories, the lairs and the blade', later.map(([name, role, spr, where, blurb]) => { total++; const st = (where.match(/\(Story (\d)\)/) || [])[1]; return charCard(spr, name, role, `<p><b>Found:</b> ${esc(where)}.</p><p>${esc(blurb)}</p>`, `${name} ${role} ${where} ${blurb}`, { where, foe: /boss|warden|Hollow King|Thrym|Rift Lord/i.test(name + role), story: st ? `Story ${st}` : null }); }));
     for (const [realm, list] of byRealm(towns, (t) => t.realm)) {
       const cards = [];
       for (const t of list.sort((a, b) => a.name.localeCompare(b.name))) {
         const I = townIdentity(t), N = t.notable, L = leaderNpc(t);
         total += 2;
-        cards.push(card([N.sprite], `${N.name} of ${t.name}`, N.role, `<p><b>Found:</b> the square of <a class="plain" href="${townUrl(t)}">${esc(t.name)}</a>, ${esc(REALMS[realm].short)}.</p><ul class="lines">${N.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`, `${N.name} ${N.role} ${t.name} ${N.lines.join(' ')}`));
-        for (const n of townNpcs(t).filter((x) => x.type.folk)) { total++; const F = n.type; cards.push(card([F.sprite], `${F.name} of ${t.name}`, F.role, `<p><b>Found:</b> the square of <a class="plain" href="${townUrl(t)}">${esc(t.name)}</a>.</p><ul class="lines">${F.lines.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`, `${F.name} ${F.role} ${t.name} ${F.lines.join(' ')}`)); }
-        if (t.harbour) { const H = harbourmasterNpc(t); total++; cards.push(card([H.sprite], `${H.name} of ${t.name}`, 'harbourmaster', `<p><b>Found:</b> the end of the pier at <a class="plain" href="${townUrl(t)}">${esc(t.name)}</a>.</p><p>Sells passage to every port within four regions, treasure charts, and from Story 2 a ship of your own.</p>`, `${H.name} harbourmaster ${t.name}`)); }
-        cards.push(card([L.sprite], L.name, `leader of ${t.name}`, `<p><b>Found:</b> the square of <a class="plain" href="${townUrl(t)}">${esc(t.name)}</a>.</p><p>${esc(L.lines[0])}</p><p>${esc(L.lines[1])}</p>`, `${L.name} leader ${t.name} ${I.trade.label}`));
+        cards.push(charCard(N.sprite, `${N.name} of ${t.name}`, N.role, `<p><b>Found:</b> the square of <a class="plain" href="${townUrl(t)}">${esc(t.name)}</a>, ${esc(REALMS[realm].short)}.</p><ul class="lines">${N.lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`, `${N.name} ${N.role} ${t.name} ${N.lines.join(' ')}`, { town: t, realm, lines: N.lines.length, where: `the square of ${t.name}` }));
+        for (const n of townNpcs(t).filter((x) => x.type.folk)) { total++; const F = n.type; cards.push(charCard(F.sprite, `${F.name} of ${t.name}`, F.role, `<p><b>Found:</b> the square of <a class="plain" href="${townUrl(t)}">${esc(t.name)}</a>.</p><ul class="lines">${F.lines.slice(0, 4).map((l) => `<li>${esc(l)}</li>`).join('')}</ul>`, `${F.name} ${F.role} ${t.name} ${F.lines.join(' ')}`, { town: t, realm, lines: F.lines.length, where: `the square of ${t.name}` })); }
+        if (t.harbour) { const H = harbourmasterNpc(t); total++; cards.push(charCard(H.sprite, `${H.name} of ${t.name}`, 'harbourmaster', `<p><b>Found:</b> the end of the pier at <a class="plain" href="${townUrl(t)}">${esc(t.name)}</a>.</p><p>Sells passage to every port within four regions, treasure charts, and from Story 2 a ship of your own.</p>`, `${H.name} harbourmaster ${t.name}`, { town: t, realm, where: `the pier at ${t.name}` })); }
+        cards.push(charCard(L.sprite, L.name, `leader of ${t.name}`, `<p><b>Found:</b> the square of <a class="plain" href="${townUrl(t)}">${esc(t.name)}</a>.</p><p>${esc(L.lines[0])}</p><p>${esc(L.lines[1])}</p>`, `${L.name} leader ${t.name} ${I.trade.label}`, { town: t, realm, lines: L.lines.length, where: `the square of ${t.name}` }));
       }
       section(`${REALMS[realm].name} · the towns' people`, cards);
     }

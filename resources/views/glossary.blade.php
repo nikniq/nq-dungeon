@@ -16,7 +16,7 @@
     </p>
     <label class="search">Search <input type="search" id="glossary-search" placeholder="{{ $kind === 'towns' ? 'a town, realm, trade or landmark' : 'a name, role or town' }}" autocomplete="off"></label>
     <p class="muted small" id="glossary-count">Building the world…</p>
-    <p class="muted small">Click {{ $kind === 'towns' ? 'a town to turn its card over, then Full details for its figures: size, shops, people, fares and the dungeons around it' : 'anyone to read everything they say' }}.</p>
+    <p class="muted small">Click {{ $kind === 'towns' ? 'a town to turn its card over, then Full details for its figures: size, shops, people, fares and the dungeons around it' : 'anyone to turn their card over, then Full details for who they are, where to find them and their figures' }}.</p>
   </div>
   <noscript><p class="flash">This page is drawn from the game's own world generator and needs JavaScript.</p></noscript>
   <div id="glossary" class="glossary"></div>

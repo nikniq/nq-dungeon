@@ -591,3 +591,6 @@ main:focus{outline:none}
 :root{--nq-accent:#ffd86b;--nq-line:#163447;--nq-foot-bg:#06141d;--nq-link:#cfe9ff;--nq-muted:#8fa6bb;--nq-heading:#ffd86b}
 body.landing .nq-footer{padding-bottom:70px}
 @media (min-width:721px){body.landing .nq-footer{padding-bottom:0}}
+.glossary .card.flip.person,.glossary .card.flip.person .flip-inner{min-height:330px}
+.glossary .flip-face.front:focus-visible{outline:2px solid #7bdfff;outline-offset:2px}
+.glossary .front-cap span.flip-btn{margin-top:auto;align-self:flex-start}
