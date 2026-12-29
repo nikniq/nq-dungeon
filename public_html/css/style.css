@@ -589,6 +589,5 @@ main:focus{outline:none}
 @media (prefers-reduced-motion:reduce){.ncard,.ncard-art>img:first-child{transition:none}.ncard:hover{transform:none}.ncard:hover .ncard-art>img:first-child{transform:none}}
 /* the shared nikniq footer and link, tinted for the dungeon */
 :root{--nq-accent:#ffd86b;--nq-line:#163447;--nq-foot-bg:#06141d;--nq-link:#cfe9ff;--nq-muted:#8fa6bb;--nq-heading:#ffd86b}
-.account .nq-home{margin-right:4px}
 body.landing .nq-footer{padding-bottom:70px}
 @media (min-width:721px){body.landing .nq-footer{padding-bottom:0}}

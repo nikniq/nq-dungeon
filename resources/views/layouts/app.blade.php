@@ -41,7 +41,6 @@
     <header class="top">
       <h1><a href="{{ route('home') }}" class="plain">Dungeon Affair</a></h1>
       <nav class="account">
-        @include('partials.nikniq-link')
         <a href="{{ route('game') }}">Play</a>
         <a href="{{ route('heroes.index') }}">Heroes</a>
         <a href="{{ route('news.index') }}">News</a>
