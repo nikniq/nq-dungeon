@@ -255,9 +255,15 @@ body.wide{overscroll-behavior-y:none}
 .board-sub{margin:30px 0 4px;color:#ffd86b}
 
 /* the admin section */
-.admin-nav{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px}
-.admin-nav a{padding:6px 12px;border-radius:6px;background:#06202c;border:1px solid #12384a;color:#cfe9ff;text-decoration:none}
-.admin-nav a.on{background:#0b3142;color:#ffd86b;border-color:#1e4a60}
+.admin{display:grid;grid-template-columns:190px minmax(0,1fr);gap:24px;align-items:start}
+.admin-main{min-width:0}.admin-main>h2{margin-top:0}
+.admin-nav{position:sticky;top:12px;display:flex;flex-direction:column;gap:2px;padding:10px;background:#06202c;border:1px solid #12384a;border-radius:10px}
+.admin-nav-h{margin:8px 8px 4px;font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;color:#8fa6bb}
+.admin-nav-h:first-child{margin-top:2px}
+.admin-nav a{padding:7px 10px;border-radius:6px;border-left:3px solid transparent;color:#cfe9ff;text-decoration:none}
+.admin-nav a:hover,.admin-nav a:focus-visible{background:#0b2d3d;outline:none}
+.admin-nav a.on{background:#0b3142;color:#ffd86b;border-left-color:#ffd86b}
+@media (max-width:760px){.admin{grid-template-columns:1fr}.admin-nav{position:static;flex-direction:row;flex-wrap:wrap}.admin-nav-h{display:none}}
 .admin .stats{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin:0 0 18px}
 .admin .stat{background:#06202c;border:1px solid #12384a;border-radius:8px;padding:12px 14px}
 .admin .stat .value{font-size:1.5rem;font-weight:700;color:#ffd86b}
