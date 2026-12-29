@@ -31,13 +31,13 @@ class NewsTest extends TestCase
             $this->get('/news/'.$article['slug'])->assertOk()
                 ->assertSee($article['title'])->assertSee($article['summary'])->assertSee('More news');
         }
-        $this->get('/news/castles-you-can-climb')->assertSee('The undercroft')->assertSee('Giants below');
+        $this->get('/news/castles-you-can-climb')->assertSee('The undercroft')->assertSee('All news');
         $this->get('/news/shape-the-land')->assertSee('How it works')->assertSee('Beat a track');
         $this->get('/news/no-such-article')->assertNotFound();
     }
 
     public function test_the_home_page_and_the_menu_point_to_the_news(): void
     {
-        $this->get('/')->assertOk()->assertSee('Latest news')->assertSee('/news/shape-the-land')->assertSee('/news/castles-you-can-climb')->assertSee('>News<', false);
+        $this->get('/')->assertOk()->assertSee('Latest news')->assertSee('/news/merry-christmas-2026')->assertSee('/news/the-site-redrawn')->assertSee('>News<', false);
     }
 }

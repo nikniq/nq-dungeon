@@ -2,11 +2,100 @@
 
 // Development news for the public site, newest first. Each article has a slug for
 // its address, a date, a one-line summary for the list, and a body of sections: a
-// heading, paragraphs, and optionally a list of points.
+// heading, paragraphs, and optionally a list of points. 'image' is the banner
+// (a scene from public_html/images), 'sprite' the pixel figure set over it.
 return [
     'articles' => [
         [
+            'slug' => 'merry-christmas-2026',
+            'image' => 'images/home/night.webp', 'alt' => 'Hearth at night, lamps lit round the fountain', 'sprite' => 'images/home/chest.png',
+            'title' => 'Merry Christmas from the bottom of the stairs',
+            'date' => '2026-12-30',
+            'tag' => 'Announcement',
+            'summary' => 'A merry Christmas and a happy new year to every hero who has gone down the green gate this year, with a small gift left on the dungeon floors: wishing wells.',
+            'sections' => [
+                ['heading' => null, 'text' => [
+                    'Merry Christmas, everyone. It is a few days late by the calendar, but in Hearth the lamps are still lit around the fountain and nobody has taken the bunting down, so it counts.',
+                    'Dungeon Affair started the year as a few rooms and a rat. It ends it with seven realms, six stories, castles you can climb, a sea you can sail, and a hall of heroes with real names in it. Every one of those names went down the stairs because they wanted to. Thank you for playing, for the bug reports, and for the comments under the story. They are read, all of them, and a good many of this year\'s changes started as one of them.',
+                ]],
+                ['heading' => 'A gift on the dungeon floors', 'text' => [
+                    'Look out for a ring of old stones round a shaft that goes down further than the light. Wishing wells now turn up on dungeon floors. Each grants one wish and then runs dry.',
+                ], 'points' => [
+                    'Toss in gold and make a wish. The price is 20 gold plus 10 a floor. The well might throw back three times what you gave, bless you with +1 attack and +2 defence for 300 turns, fill your HP and mana, or send up a strong potion in a bucket nobody was holding.',
+                    'Or something down there might want the coins more than it wanted to sleep. Wishes are a gamble. That is the point of them.',
+                    'Drink from the bucket instead and the water is usually sweet: a third of your HP back. Usually.',
+                    'Or leave it be. The well keeps its secrets, and you keep your coins.',
+                ]],
+                ['heading' => 'Into the new year', 'text' => [
+                    'The work goes on most days, and the news page will keep saying what changed. Until then: eat well, sleep late, and if you go down the stairs over the holidays, may your crits be large and your mimics be chests.',
+                    'Merry Christmas, and a happy new year from all of us in Hearth.',
+                ]],
+            ],
+        ],
+        [
+            'slug' => 'combat-that-lands',
+            'image' => 'images/home/dungeon.webp', 'alt' => 'A torchlit dungeon room with a goblin and a skeleton', 'sprite' => 'images/home/skeleton.png',
+            'title' => 'Combat that lands, and dungeons with their own light',
+            'date' => '2026-12-30',
+            'tag' => 'Game feel',
+            'summary' => 'A big crit now freezes the moment, gold flies to your purse, monsters flash a warning when they spot you, and springs, altars and chests glow in the dark. Lakes and seas deepen properly too.',
+            'sections' => [
+                ['heading' => null, 'text' => [
+                    'The rules did not change this month. How they feel did. The aim was simple: a hit should feel like a hit, a reward should feel like a reward, and danger should be something you see coming.',
+                ]],
+                ['heading' => 'Hits you can feel', 'points' => [
+                    'Critical hits, sneak attacks and brutal blows pop a big number and freeze the action for a heartbeat.',
+                    'Every kill holds a beat, longer for bosses, and the foe flashes, sinks and fades instead of vanishing.',
+                    'Struck creatures jolt back before they hit back. When you take a hit, the edges of the screen flash red.',
+                    'Numbers on the same tile fan out instead of piling on top of each other.',
+                ]],
+                ['heading' => 'Rewards you can see', 'points' => [
+                    'The HP bar leaves a pale chunk that drains away after a hit, and glows when you heal.',
+                    'Gold flies from your hero into the purse on the HUD, which swells as it lands. Pick up gold quickly and the sound climbs the scale.',
+                    'A level up raises a Level N! card with a ring of light. Dropped gear rises over your head as its own icon, glowing purple if it is magic.',
+                ]],
+                ['heading' => 'Danger you can read', 'points' => [
+                    'A monster that spots you flashes a red ! with a sharp note.',
+                    'An awake foe right beside you gets a pulsing red ring: it strikes next turn.',
+                    'At low health with foes close, a soft heartbeat plays.',
+                    'Stairs, doors and travel fade up from black with the name of the place you have reached.',
+                ]],
+                ['heading' => 'Light and water', 'text' => [
+                    'Springs, altars, wells, trial stones, totems, chests and captives now give off their own slowly breathing coloured light, with motes rising through it, so you can find them across a dark room. Gold piles catch a passing glint. Walls cast a soft shadow on the floor beneath them, so rooms look deep instead of flat.',
+                    'Out in the world, lakes and seas no longer look like a quilt of blue squares. Water now deepens smoothly from pale shallows at the shore to deep blue in the middle, under the same waves, foam and sky colours as before.',
+                ]],
+            ],
+        ],
+        [
+            'slug' => 'the-site-redrawn',
+            'image' => 'images/story/story-1.webp', 'alt' => 'The hero before King Aldric in the royal hall', 'sprite' => 'images/home/king.png',
+            'title' => 'The site, redrawn: cards to turn over and a story with pictures',
+            'date' => '2026-12-30',
+            'tag' => 'Website',
+            'summary' => 'Towns and items are now cards you turn over, every story has an illustration and a cast list, and signed-in heroes get a proper account menu. You can also download your data or delete your account.',
+            'sections' => [
+                ['heading' => null, 'text' => [
+                    'The pages around the game were walls of text and tables. They now look a little more like the game they describe.',
+                ]],
+                ['heading' => 'Towns you can turn over', 'text' => [
+                    'Every town on the world page is now a card. The front shows the place: its realm\'s sky, the town as it looks on the map, the sea if it is a port, and its landmark in the corner. Click it to turn it over for its history, its leader, its watch and its townsfolk. Click again to turn it back. Full details opens the sheet with its shops, fares, nearby dungeons and the next towns down the road.',
+                ]],
+                ['heading' => 'Items you can pick up', 'text' => [
+                    'The items page works the same way. Every weapon, armour, consumable and relic has a card with its own pixel icon, on a glow that says how rare it is: blue for the better stock, gold for legendaries and relics. Turn it over for its fighting style and where to find it, and press Details for the full figures.',
+                ]],
+                ['heading' => 'A story with pictures', 'text' => [
+                    'Each of the six stories now opens with an illustration of its own people in their own place, drawn from the game\'s art: the King\'s hall, the three crowns of the Far Shore, the ice of Midgard, the burning roads of the Long Night. A row of pictures at the top jumps to any story, and each one lists who you will meet.',
+                ]],
+                ['heading' => 'Your account', 'points' => [
+                    'Signed in, your hero\'s name in the header now opens a menu: carry on playing, your hero and profile, your public hero page, your data, privacy, and log out.',
+                    'You can download everything the site keeps about you as one file, or delete your account by typing your hero\'s name. A privacy page says plainly what is kept and why.',
+                    'The site also passed an accessibility check: a skip link, visible focus rings, and a play clip on the front page that you can pause.',
+                ]],
+            ],
+        ],
+        [
             'slug' => 'shape-the-land',
+            'image' => 'images/home/port.webp', 'alt' => 'A port town by the sea with a pier', 'sprite' => 'images/home/ent.png',
             'title' => 'Shape the land: fell trees, lay roads, build bridges',
             'date' => '2026-11-06',
             'tag' => 'New feature',
@@ -44,6 +133,7 @@ return [
         ],
         [
             'slug' => 'castles-you-can-climb',
+            'image' => 'images/home/castle.webp', 'alt' => 'The great square of Castle Aurum', 'sprite' => 'images/home/darkknight.png',
             'title' => 'Castles you can climb',
             'date' => '2026-11-06',
             'tag' => 'New places',
@@ -77,6 +167,7 @@ return [
         ],
         [
             'slug' => 'town-life-and-how-to-ruin-it',
+            'image' => 'images/home/town.webp', 'alt' => 'The square of Hearth with stalls and townsfolk', 'sprite' => 'images/home/goblin.png',
             'title' => 'Town life, and how to ruin it',
             'date' => '2026-11-06',
             'tag' => 'Towns',
@@ -109,6 +200,7 @@ return [
         ],
         [
             'slug' => 'giants-below',
+            'image' => 'images/home/deep.webp', 'alt' => 'A deeper floor with a wraith and skeletons', 'sprite' => 'images/home/giant.png',
             'title' => 'Giants below, and ground that fights back',
             'date' => '2026-11-05',
             'tag' => 'Dungeons',

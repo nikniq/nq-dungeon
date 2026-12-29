@@ -33,6 +33,7 @@
       @endif
     </script>
   @endif
+  @include('partials.nikniq-styles')
 </head>
 <body class="@yield('body-class')">
   <a class="skip-link" href="#main">Skip to content</a>
@@ -40,7 +41,7 @@
     <header class="top">
       <h1><a href="{{ route('home') }}" class="plain">Dungeon Affair</a></h1>
       <nav class="account">
-        <a href="https://nikniq.com/" class="plain" title="Back to nikniq.com">&larr; nikniq.com</a>
+        @include('partials.nikniq-link')
         <a href="{{ route('game') }}">Play</a>
         <a href="{{ route('heroes.index') }}">Heroes</a>
         <a href="{{ route('news.index') }}">News</a>
@@ -74,9 +75,15 @@
     @endif
     @yield('content')
     </main>
-    <footer class="foot muted small">
-      <a href="{{ route('home') }}">About</a> · <a href="{{ route('news.index') }}">News</a> · <a href="{{ route('heroes.index') }}">Heroes</a> · <a href="{{ route('world.story') }}">Story</a> · <a href="{{ route('world.towns') }}">Towns</a> · <a href="{{ route('world.characters') }}">Characters</a> · <a href="{{ route('world.items') }}">Items</a> · <a href="{{ route('game') }}">Play</a> · <a href="{{ route('privacy') }}">Privacy</a> · <a href="https://nikniq.com/">Back to nikniq.com</a>
-    </footer>
+    @include('partials.nikniq-footer', [
+      'game' => 'Dungeon Affair',
+      'blurb' => 'A free turn-based roguelike in your browser: towns and castles above, a dungeon under every one of them.',
+      'columns' => [
+        'Play' => [['Play now', route('game')], ['Hall of heroes', route('heroes.index')], ['News', route('news.index')]],
+        'The world' => [['The story', route('world.story')], ['Towns', route('world.towns')], ['Characters', route('world.characters')], ['Items', route('world.items')]],
+        'This site' => [['About the game', route('home')], ['Privacy', route('privacy')], ['Sitemap', url('/sitemap.xml')]],
+      ],
+    ])
   </div>
   @yield('scripts')
 <script>
